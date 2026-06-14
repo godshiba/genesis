@@ -14,7 +14,9 @@ Claude Code 的项目操作系统。唯一信条：**未登记的事物不存在
 [ANALYSIS.md](./plugins/genesis/ANALYSIS.md)。真实生成结果见
 [EXAMPLES.md](./EXAMPLES.md)。
 
-## 安装
+## 安装与设置
+
+### 1 — 安装插件
 
 请逐条执行（这是两条独立的命令 — 粘贴成一行会导致 URL 解析失败）：
 
@@ -26,11 +28,31 @@ Claude Code 的项目操作系统。唯一信条：**未登记的事物不存在
 /plugin install genesis@godshiba
 ```
 
-然后在任意项目中（新项目或已有仓库）：
+可选：再装上配套的用量传感器（见 [genesis-usage](#配套genesis-usage)）：
+
+```text
+/plugin install genesis-usage@godshiba
+```
+
+### 2 — 初始化项目
+
+在任意项目中（新项目或已有仓库）：
 
 ```text
 /genesis:init
 ```
+
+它会就**项目本身**采访你 — 一句话目的、硬性约束、成功标准、至少三条
+"不做什么"，以及项目是要测试还是靠 typecheck/lint。它**不会**让你挑选门禁：
+没有设置窗口，七道门禁全部默认开启。在已有仓库里，它读取 manifest 和 git
+历史，而不是发问。输出是一份量身定制的 `CLAUDE.md` 加上 `docs/registry/`。
+设置到此为止 — 门禁从这一刻起开始执行，下一个会话会自动从上次交接处续接。
+
+### 3 — 调节或关闭门禁（可选）
+
+每道门禁默认开启。没有开关界面 — 你通过在 `settings.json` 里设置环境变量来
+调弱或关闭某道门禁，可全局或按项目。旋钮和可直接复制的示例见
+[配置](#配置)。
 
 ## 它解决什么问题
 
@@ -155,6 +177,45 @@ GENESIS 默认带着全部牙齿 — 但每道门禁都有强度旋钮，让你�
 正是 G6 门禁在发挥作用。配套插件 **genesis-usage** 有自己的旋钮（阈值、
 模式、通知）。
 
+### 示例
+
+每个代码块都放进某个 `settings.json` 的 `"env"` 键下。**全局**文件是
+`~/.claude/settings.json`；**按项目**文件是 `<仓库>/.claude/settings.json`，
+其值在该仓库内优先。Claude Code 在启动时读取它们，所以改完后请开一个新会话
+让改动生效。
+
+把唯一会阻断的门禁（G7）调成只提醒、不阻断，全局生效：
+
+```json
+{
+  "env": {
+    "GENESIS_G7": "warn"
+  }
+}
+```
+
+只在某个吵闹的仓库里静默孤儿 TODO 和配置卫兵提醒，其他地方保持全局默认 —
+写在该仓库的 `.claude/settings.json`：
+
+```json
+{
+  "env": {
+    "GENESIS_G3": "off",
+    "GENESIS_G2_CONFIG": "off"
+  }
+}
+```
+
+不卸载插件就让所有 GENESIS 钩子静默 — 总开关：
+
+```json
+{
+  "env": {
+    "GENESIS_OFF": "1"
+  }
+}
+```
+
 ## 适合谁
 
 **Claude Code 新手：** 安装、运行 `/genesis:init`、回答问题。你会得到一个
@@ -187,7 +248,7 @@ plugins/genesis/
 └── hooks/               G7 会话卫兵（阻断）+ 会话恢复加载器 + 压缩前快照,
                          G1/G3 提醒, G2 提交提醒 + 配置卫兵
 plugins/genesis-usage/   配套插件（见下文）
-tests/run.sh             钩子测试套件（42 个场景，在 CI 中运行）
+tests/run.sh             钩子测试套件（45 个场景，在 CI 中运行）
 EXAMPLES.md              端到端的真实生成输出
 CHANGELOG.md             版本历史
 ```

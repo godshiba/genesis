@@ -18,7 +18,9 @@ Distilled from six real shipped projects — the full evidence record is in
 [ANALYSIS.md](./plugins/genesis/ANALYSIS.md). See real generated output in
 [EXAMPLES.md](./EXAMPLES.md).
 
-## Install
+## Setup
+
+### 1 — Install the plugin
 
 Run these one at a time (each is a separate command — pasting both on one
 line breaks the URL):
@@ -31,11 +33,36 @@ line breaks the URL):
 /plugin install genesis@godshiba
 ```
 
-Then, in any project (new or existing):
+Optionally add the companion usage sensor (see
+[genesis-usage](#companion-genesis-usage)):
+
+```text
+/plugin install genesis-usage@godshiba
+```
+
+### 2 — Initialize a project
+
+In any project, new or existing:
 
 ```text
 /genesis:init
 ```
+
+This interviews you about the **project** — purpose in one sentence, hard
+constraints, success criteria, at least three non-goals, and whether it gets
+tests or leans on typecheck/lint. It does **not** ask you to choose gates:
+there is no setup window, and all seven gates ship on. On an existing repo it
+reads your manifests and git history instead of asking. The output is a
+tailored `CLAUDE.md` plus `docs/registry/`. That is the whole setup — the
+gates enforce from here on, and the next session auto-resumes from the last
+handoff.
+
+### 3 — Tune or silence gates (optional)
+
+Every gate defaults to on. There is no toggle UI — you soften or disable a
+gate by setting an environment variable in `settings.json`, globally or per
+project. See [Configuration](#configuration) for the dials and copy-paste
+examples.
 
 ## The problem
 
@@ -173,6 +200,47 @@ preserve the full doctrine; dialing a gate down is a deliberate choice — and
 recording *why* in `DECISIONS.md` is the G6 gate doing its job. The companion
 **genesis-usage** plugin has its own knobs (cap, mode, notifications).
 
+### Examples
+
+Each block goes under an `"env"` key in a `settings.json`. The **global** file
+is `~/.claude/settings.json`; the **per-project** file is
+`<repo>/.claude/settings.json`, whose values win inside that repo. Claude Code
+reads these at startup, so start a new session after editing for a change to
+take effect.
+
+Soften the one blocking gate (G7) to advice-only, everywhere:
+
+```json
+{
+  "env": {
+    "GENESIS_G7": "warn"
+  }
+}
+```
+
+Silence the orphan-TODO and config-guard nudges in a single noisy repo, leaving
+the global defaults intact everywhere else — in that repo's
+`.claude/settings.json`:
+
+```json
+{
+  "env": {
+    "GENESIS_G3": "off",
+    "GENESIS_G2_CONFIG": "off"
+  }
+}
+```
+
+Turn every GENESIS hook silent without uninstalling — the master kill switch:
+
+```json
+{
+  "env": {
+    "GENESIS_OFF": "1"
+  }
+}
+```
+
 ## Who this is for
 
 **New to Claude Code:** install, run `/genesis:init`, answer the questions.
@@ -209,7 +277,7 @@ plugins/genesis/
                          pre-compaction snapshot, G1/G3 nudges,
                          G2 commit reminder + config guard
 plugins/genesis-usage/   companion plugin (see below)
-tests/run.sh             hook test suite (42 scenarios, runs in CI)
+tests/run.sh             hook test suite (45 scenarios, runs in CI)
 EXAMPLES.md              real generated output, end to end
 CHANGELOG.md             release history
 ```

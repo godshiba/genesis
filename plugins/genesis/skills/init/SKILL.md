@@ -102,6 +102,13 @@ validate. Fill the ROADMAP.md template.
 
 ## Step 5 — Generate
 
+Detect capabilities first and tailor the output. If this is not a git repo (and
+the user declines `git init` when offered), omit the Workflow/commits section
+and any commit/branch wording from the generated `CLAUDE.md`, and strip the
+GitHub-mirror note from `ISSUES.md` — the registries, the resume loader, and the
+file-based gates all work without git. `GENESIS_GITHUB` stays `off` until the
+user opts in via `/genesis:config`.
+
 1. Copy the plugin's `templates/registry/` (at `../../templates/registry/`
    from this skill's base directory) to `docs/registry/` and seed it with real
    content: Step 3 decisions into DECISIONS.md, Step 2 risks into ISSUES.md,

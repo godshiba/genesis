@@ -312,6 +312,7 @@ Claude Code 事件上（配套再加一个）。门禁就是这样自我执行�
 | `GENESIS_PRECOMPACT` | `on` / `off` | `on` | 压缩前快照。 |
 | `GENESIS_RESUME` | `on` / `off` | `on` | 会话恢复上下文加载器。 |
 | `GENESIS_OFF` | `1` | 未设置 | 总开关——让所有 GENESIS 钩子静默。 |
+| `GENESIS_GITHUB` | `on` / `off` | `off` | `/genesis:issue` 可选的 GitHub 问题镜像。不是门禁。仅当 `gh` 已安装并认证、且仓库有 `github.com` 远程时才生效——否则静默地只在本地。 |
 
 Claude Code 在启动时读取它们，所以改完后请开一个新会话让改动生效。
 
@@ -347,7 +348,10 @@ Claude Code 在启动时读取它们，所以改完后请开一个新会话让�
 经递给它的 stdin，只写在你的仓库内（外加用量传感器在临时目录里的一个极小的节流
 文件）。它**不**替代 Claude Code 的架构——它与你的其他插件、代理和技能共存
 （包括 ECC 这类学习系统：GENESIS 持久化到仓库文件，它们持久化到自己的状态，互不
-重叠）。它**与技术栈无关**；钩子在有 `git`/`python3` 时工作，没有时保持沉默。它
+重叠）。它**与技术栈无关**；钩子在有 `git`/`python3` 时工作，没有时保持沉默。**git 和
+GitHub 是能力，而非要求：** 没有仓库时，登记簿、恢复和捕获命令照常工作，且不
+提及 git——只有依赖提交的门禁会安静下来；只有当你设了 `GENESIS_GITHUB=on` 且
+`gh` 已安装并认证时，才会触及 GitHub。它
 是纯 markdown 和 shell——[fork 它](#演进-genesis)，改成你自己的。
 
 ---

@@ -17,7 +17,8 @@ here; this skill answers "where are we" in seconds, not "are we green"
 - `SESSION_LOG.md` — date and title of the top entry; its stated next step.
 - `LANDMINES.md`, `DECISIONS.md`, `FILES.md` — entry counts.
 - `git status --porcelain` (dirty file count), current branch, last commit
-  hash and age, `git log --oneline -1`.
+  hash and age, `git log --oneline -1` — git work trees only; without a repo,
+  skip these and drop the branch/hash/Tree lines from the report.
 - CLAUDE.md — the check command name (report it, do not run it).
 
 ## Report format

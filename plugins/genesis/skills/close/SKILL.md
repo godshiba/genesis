@@ -9,6 +9,11 @@ The exit ritual. A session that ends without this destroys context the next
 session will pay to rebuild. Requires `docs/registry/` — if absent, just
 summarize the work normally and suggest `/genesis:init` for next time.
 
+**Git is detected, not assumed.** If `git rev-parse --is-inside-work-tree`
+fails, this is not a repo: skip every commit, branch, and tree-settling step
+below, and omit repo state from the handoff — record what changed and the next
+step only. The handoff is file-based and works without git.
+
 ## Steps
 
 1. **Gate audit first.** Run the /genesis:gate-check checks. If G2 (validation)
@@ -16,13 +21,15 @@ summarize the work normally and suggest `/genesis:init` for next time.
    an ISS-NNN and say explicitly that the tree is red and why. Never leave a
    broken tree silently.
 
-2. **Settle the tree.** Half-finished work is either completed, committed as a
-   coherent WIP on a branch, or reverted — never left ambiguous. Ask the user
-   which, if it is not obvious.
+2. **Settle the tree** (git repos only — skip entirely without a repo).
+   Half-finished work is either completed, committed as a coherent WIP on a
+   branch, or reverted — never left ambiguous. Ask the user which, if it is
+   not obvious.
 
 3. **Append the SESSION_LOG.md entry** (newest on top):
    - What was completed, with file paths.
-   - Repo state: branch, last commit hash, check command green or red.
+   - Repo state: branch, last commit hash, and the check command result.
+     Omit branch/commit when there is no git repo; still record the check result.
    - The next concrete step — specific enough that a cold session can start
      from it without re-reading the whole repo ("implement X in file Y per
      ROADMAP phase N task M", not "continue").

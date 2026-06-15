@@ -353,6 +353,7 @@ the file for you. No JSON, no memorized variable names.
 | `GENESIS_PRECOMPACT` | `on` / `off` | `on` | Pre-compaction snapshot. |
 | `GENESIS_RESUME` | `on` / `off` | `on` | Session-resume context loader. |
 | `GENESIS_OFF` | `1` | unset | Master kill switch — silences every GENESIS hook. |
+| `GENESIS_GITHUB` | `on` / `off` | `off` | Opt-in GitHub issue mirroring for `/genesis:issue`. Not a gate. Acts only if `gh` is installed + authed and the repo has a `github.com` remote — otherwise silently local. |
 
 Claude Code reads these at startup, so start a new session after editing for a
 change to take effect.
@@ -394,8 +395,11 @@ sensor). It does **not** replace Claude Code's architecture — it composes with
 your other plugins, agents, and skills (including learning systems like ECC:
 GENESIS persists to repo files, they persist to their own state; no overlap). It
 is **stack-agnostic**; hooks use `git`/`python3` when present and stay silent
-when not. It is plain markdown and shell — [fork it](#evolving-genesis) and make
-it yours.
+when not. **git and GitHub are capabilities, not requirements:** with no repo
+the registries, resume, and capture commands still work and nothing mentions
+git — only the commit-aware gates go quiet; GitHub is touched only when you set
+`GENESIS_GITHUB=on` and `gh` is installed and authed. It is plain markdown and
+shell — [fork it](#evolving-genesis) and make it yours.
 
 ---
 

@@ -115,6 +115,8 @@ task. Continue from there.
 
 ## Workflow
 
+<!-- /genesis:init: omit this entire Workflow section when the project is not a git repo. -->
+
 - Conventional commits ({{COMMIT_TYPES}}), one logical change per commit.
 - {{BRANCH_AND_MERGE_POLICY}}
 - Phase gate: {{PHASE_GATE — e.g. "check command green + dev launches + phase

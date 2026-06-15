@@ -11,6 +11,11 @@ This skill never fixes silently — it reports, then offers to fix.
 Requires a GENESIS project (`docs/registry/` exists). If absent, say so and
 suggest `/genesis:init`.
 
+If this is not a git work tree, skip the git-based parts (the untracked/new-file
+scan for G1, the diff-vs-default-branch for G4) and audit what changed this
+session against the registries instead — never report a git fact that does not
+exist.
+
 For large diffs (10+ changed files), delegate the audit to this plugin's
 `gate-auditor` agent (registered as `genesis:gate-auditor`) via the Agent tool
 and relay its report. Otherwise run inline:

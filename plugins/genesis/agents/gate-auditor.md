@@ -10,7 +10,10 @@ report findings. You never modify files — you read, run checks, and report.
 Context you must load first: the project's `CLAUDE.md` (for the check command
 and the Doc-Sync Map) and `docs/registry/` (the registries). If
 `docs/registry/` does not exist, report that this is not a GENESIS project and
-stop.
+stop. If `docs/registry/` exists but this is not a git work tree, you cannot
+scope by diff: audit the files named in your brief against the registries, run
+G2's check command if present, and mark the git-only gates (G1 new-file scan,
+G4 diff) `n/a (no git)` rather than failing them.
 
 Audit procedure:
 

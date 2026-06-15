@@ -1,6 +1,6 @@
 ---
 name: config
-description: Interactively turn GENESIS gates on, warn, or off and write the choice to settings.json - no hand-editing JSON or memorizing env vars. Walks each gate (G7 session, G1 registration, G3 TODO, G2 config guard, G2 commit, pre-compaction snapshot, session resume), shows its current value, writes the change globally or per-project, and offers to record why (G6). Use when the user types /genesis:config, or asks to turn a gate on/off/warn, soften/disable/loosen a gate, change gate intensity, or quiet down GENESIS.
+description: Interactively turn GENESIS gates on, warn, or off and write the choice to settings.json - no hand-editing JSON or memorizing env vars. Walks each gate (G7 session, G1 registration, G3 TODO, G2 config guard, G2 commit, pre-compaction snapshot, session resume) plus the GitHub-mirroring toggle, shows its current value, writes the change globally or per-project, and offers to record why (G6). Use when the user types /genesis:config, or asks to turn a gate on/off/warn, soften/disable/loosen a gate, change gate intensity, toggle GitHub/gh issue mirroring, or quiet down GENESIS.
 ---
 
 # /genesis:config — Configure the gates
@@ -27,6 +27,11 @@ gate's message but never blocks or interrupts (exit 0); `off` is silent. Only
 the first four support `warn` — the bottom three are `on`/`off`. The master
 kill switch `GENESIS_OFF=1` silences every hook at once; do not offer it in the
 walk, but honor it if the user explicitly asks to turn everything off.
+
+Beyond the gates, this command also sets one **capability toggle**:
+`GENESIS_GITHUB` (`on`/`off`, default `off`) — whether `/genesis:issue` mirrors
+issues to GitHub. It is not a gate (it gates a side-effecting, opt-in
+integration), so it is handled on its own in step 3.
 
 ## 1. Read the current state
 
@@ -79,6 +84,18 @@ labeled `(keep)`**, so leaving a gate untouched is one tap.
 If the user already named a gate and a mode when invoking the command (e.g.
 `/genesis:config g7 warn`), set that directly and skip straight to writing —
 still show the dashboard so the rest stays visible.
+
+### Also offer: GitHub mirroring (a capability toggle, not a gate)
+
+`GENESIS_GITHUB` (`on`/`off`, default `off`) controls whether `/genesis:issue`
+mirrors issues to GitHub. Treat it as opt-in — `gh` acts on GitHub's servers —
+and present it honestly. First detect and show the truth: a git repo
+(`git rev-parse --is-inside-work-tree`), a `github.com` remote (`git remote -v`),
+and `gh` installed (`command -v gh`) and authed (`gh auth status`). If any piece
+is missing, say so and note that turning it `on` stays inert until that piece
+exists — never imply it will work. Then offer `on`/`off` with the current value
+first, and write it exactly like a gate (remove the key to return to the
+default `off`).
 
 ## 4. Write the change
 

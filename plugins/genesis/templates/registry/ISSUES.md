@@ -7,9 +7,10 @@ SESSION_LOG references issues by ID; the body lives here only.
 Severities: `high` (blocks or corrupts), `medium` (wrong but survivable),
 `deferred` (intentional, revisit later).
 
-If the project has a GitHub remote, mirror entries with
-`gh issue create --title "ISS-NNN: <title>"` and back-fill the link line.
-Resolve both in the same commit — they must not drift.
+If GitHub mirroring is enabled (`GENESIS_GITHUB=on`, a `github.com` remote, and
+`gh` installed and authed), mirror entries with
+`gh issue create --title "ISS-NNN: <title>"` and back-fill the link line,
+resolving both together. Otherwise issues live here only — that is the default.
 
 ---
 

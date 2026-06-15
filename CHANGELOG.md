@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.7.0 — 2026-06-15
+
+The capability release. git and GitHub are now detected, never assumed — GENESIS
+works cleanly with no repo, and never touches GitHub unless you opt in.
+
+Added:
+
+- **`GENESIS_GITHUB` toggle** (`on`/`off`, default `off`) — gates whether
+  `/genesis:issue` mirrors issues to GitHub. Even when `on`, it acts only if the
+  full capability chain holds (a `github.com` remote, `gh` installed, and
+  `gh auth status` ok); otherwise it stays silently local. `gh` is a separate,
+  side-effecting CLI that acts on GitHub's servers, so mirroring is strictly
+  opt-in. Settable per-project or global via `/genesis:config`, which now
+  detects and reports the capability honestly before offering it.
+
+Changed:
+
+- **git is detected, not assumed, everywhere.** With no git work tree,
+  `/genesis:close`, `/genesis:status`, `/genesis:gate-check`, and the
+  `gate-auditor` agent skip and never mention commits, branches, or repo state;
+  `/genesis:init` omits the Workflow/commits section and the GitHub-mirror note
+  from generated output. The registries, resume loader, and file-based gates
+  work without git. (The hooks already failed open on git; this extends the same
+  honesty to the skills and templates.)
+
 ## 1.6.0 — 2026-06-15
 
 The usability release. The gate dials from 1.5.0 no longer require hand-editing

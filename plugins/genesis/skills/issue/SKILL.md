@@ -18,14 +18,20 @@ in a TODO comment is invisible; a problem with an ISS number is work.
 3. Write the entry in the file's format: title, severity, registered date
    (today's real date), context with file paths, and a concrete investigation
    path — the first commands or files whoever picks this up should look at.
-4. If the repo has a GitHub remote and `gh` is available and the project's
-   CLAUDE.md or the user has opted into mirroring: `gh issue create --title
-   "ISS-NNN: <title>"` with a body pointing at the canonical ISSUES.md entry,
-   then back-fill the `**GitHub:** [#N](url)` line. If mirroring is not set
-   up, skip silently — never make it a blocker.
+4. **GitHub mirror — only when every condition holds, else skip silently.**
+   Mirror to GitHub *only* if all of these are true: `GENESIS_GITHUB` is `on`
+   (default `off` — GENESIS never touches GitHub unless opted in via
+   `/genesis:config`); a `github.com` remote exists; `gh` is installed
+   (`command -v gh`); and `gh auth status` succeeds. When all hold, run
+   `gh issue create --title "ISS-NNN: <title>"` with a body pointing at the
+   canonical ISSUES.md entry, then back-fill the `**GitHub:** [#N](url)` line.
+   If any condition is missing, the issue stays local — skip without a word,
+   never a blocker, never a prompt. `gh` is a separate CLI that acts on
+   GitHub's servers; treat it as opt-in, capability-checked, and side-effecting.
 5. If the code contains a related TODO/FIXME, rewrite it to cite the ID:
    `// TODO(ISS-NNN): ...`.
 6. Confirm in one line: `ISS-NNN registered (severity) — <title>`.
 
 Resolving (when asked): move the entry under Resolved with a dated note —
-never delete — and close the GitHub mirror in the same commit if one exists.
+never delete — and, if GitHub mirroring is enabled and a mirror exists, close
+it in the same commit.

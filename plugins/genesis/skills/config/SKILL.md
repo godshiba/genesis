@@ -99,17 +99,31 @@ default `off`).
 
 ## 4. Write the change
 
-Merge into the chosen `settings.json` under `"env"`: create the block if
-absent, and **preserve every key already there**, GENESIS or not. Write only
-the gates the user actually changed. To return a gate to the default, **remove
-its key** rather than writing `"on"`, keeping the block tidy. Never reformat or
-reorder unrelated settings.
+**Actually write the file** — use the file tools to create or edit the chosen
+`settings.json`; never just describe or tabulate the result. Merge under
+`"env"`: create the file and the `"env"` block if absent, **preserve every key
+already there** (GENESIS or not), and never reformat or reorder unrelated
+settings.
+
+**Write every value the user confirmed in the walk — even one left at its
+default — so the file is a visible, editable record of the whole session.
+Efficient is fine; silent is not.** A gate the user kept at `on` is still
+written as `"on"`; that is the point — the config you walked is the config on
+disk. (Exceptions: in the argument shortcut `/genesis:config g7 warn`, write
+only the gate(s) named; and if the user explicitly asks to *reset* a gate,
+remove its key instead of writing it.)
 
 ```json
 {
   "env": {
     "GENESIS_G7": "warn",
-    "GENESIS_G3": "off"
+    "GENESIS_G1": "on",
+    "GENESIS_G3": "off",
+    "GENESIS_G2_CONFIG": "on",
+    "GENESIS_G2": "on",
+    "GENESIS_PRECOMPACT": "on",
+    "GENESIS_RESUME": "on",
+    "GENESIS_GITHUB": "on"
   }
 }
 ```
@@ -126,7 +140,8 @@ reason (too noisy here, solo repo, CI covers it). Offer, never force.
 
 ## 6. Confirm back
 
-Two lines: which gates changed and their new mode, which file you wrote, and
-that it takes effect in the **next session** (the hooks read the env on start —
-start a fresh session to feel it). If you wrote `GENESIS_OFF`, say GENESIS is
-fully silent until that key is removed.
+Show the **exact `"env"` block you wrote** and the file path — the real block,
+not a summary — so the user can see every value that landed. Then one line: it
+takes effect in the **next session** (the hooks read the env on start — start a
+fresh session to feel it). If you wrote `GENESIS_OFF`, say GENESIS is fully
+silent until that key is removed.

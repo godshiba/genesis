@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.7.1 — 2026-06-15
+
+Fixed:
+
+- **`/genesis:config` now writes the whole walk, not just the diff.** It
+  previously wrote only gates whose value *changed*, so a session where you kept
+  most gates left almost nothing in `settings.json` — confusing, and easy to
+  read as "it didn't save." Config now writes every value you confirm in the
+  walk (even one kept at its default), actually writes the file rather than
+  describing it, and echoes back the exact `"env"` block. "Visible, never
+  silent," matching `/genesis-usage:setup`.
+
 ## 1.7.0 — 2026-06-15
 
 The capability release. git and GitHub are now detected, never assumed — GENESIS

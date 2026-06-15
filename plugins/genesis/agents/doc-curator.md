@@ -40,6 +40,15 @@ execute it mechanically after the user approves.
      status logs (SESSION_LOG.md), plans/roadmaps (ROADMAP.md)
    - `archive` — historical material that is true but no longer load-bearing
    - `junk` — empty stubs, duplicates, auto-generated leftovers
+
+   **Decisions hide inside specs.** Classification picks a doc's primary home,
+   but any decision rationale a `spec`, `architecture`, or `how-to-work` doc
+   carries — a real choice between alternatives, with why the others lost — is
+   *also* lifted into a `DECISIONS.md` entry citing the source. Filing a spec
+   under `docs/specs/` does not capture *why* it chose what it did, and
+   `DECISIONS.md` is where that "why" must live (G6). Do this by shape, not by
+   origin — the spec's tool does not matter — and even when the doc's verdict
+   is `keep` or `move`, not only `absorb`.
 3. **Detect gaps.** What should exist but does not? Judge against what the
    code shows: a multi-module project with no architecture doc, a service
    with no runbook, setup steps that exist only in someone's head. For each

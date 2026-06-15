@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.6.0 — 2026-06-15
+
+The usability release. The gate dials from 1.5.0 no longer require hand-editing
+JSON, existing design specs are absorbed on retrofit, and the README is rebuilt
+as a complete reference.
+
+Added:
+
+- **`/genesis:config`** — an interactive command that reads the current gate
+  state (global and per-project), walks each gate showing its effective value,
+  and writes your choice into the chosen `settings.json` under `"env"`:
+  `on`/`warn`/`off` for the four warn-capable gates (`GENESIS_G7`,
+  `GENESIS_G1`, `GENESIS_G3`, `GENESIS_G2_CONFIG`), `on`/`off` for the three
+  that have no warn (`GENESIS_G2`, `GENESIS_PRECOMPACT`, `GENESIS_RESUME`).
+  Offers a per-project or global write, returns a gate to default by removing
+  its key, and — since dialing a gate down is a G6 decision — offers to record
+  why with `/genesis:decision`. The hooks and their env-var contract are
+  unchanged; this only makes them easy to set.
+
+Changed:
+
+- **Spec absorption on retrofit.** `/genesis:init` and the `doc-curator` agent
+  now read existing design specs by shape, not by origin (`docs/specs/`, ADRs,
+  RFCs, PRDs, a tool's own `*-design.md`) and lift each spec's chosen approach
+  and rejected alternatives into `DECISIONS.md`, even below the doc count that
+  triggers `/genesis:docs` — a spec's "why" now lands in the registry (G6)
+  instead of staying buried in the spec.
+- **README rebuilt** as a complete reference: the four mechanisms
+  (registries/skills/agents/hooks) and how they compose, an end-to-end
+  lifecycle walkthrough, per-component tables with source links, a customize /
+  affects section, and a repo map — rebuilt in all three languages (en/ru/zh).
+
 ## 1.5.0 — 2026-06-13
 
 The tunability release. Every gate now has an intensity dial; defaults are

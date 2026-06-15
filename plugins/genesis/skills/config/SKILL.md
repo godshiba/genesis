@@ -1,0 +1,115 @@
+---
+name: config
+description: Interactively turn GENESIS gates on, warn, or off and write the choice to settings.json - no hand-editing JSON or memorizing env vars. Walks each gate (G7 session, G1 registration, G3 TODO, G2 config guard, G2 commit, pre-compaction snapshot, session resume), shows its current value, writes the change globally or per-project, and offers to record why (G6). Use when the user types /genesis:config, or asks to turn a gate on/off/warn, soften/disable/loosen a gate, change gate intensity, or quiet down GENESIS.
+---
+
+# /genesis:config — Configure the gates
+
+GENESIS ships with every gate on. This command changes that without making you
+hand-edit JSON or memorize an env var: it reads the current state, walks each
+gate, and writes your choice into `settings.json` under `"env"`. The hooks
+re-read the environment when a session starts, so a change lands next session.
+
+The seven gate toggles and their legal values:
+
+| Variable | Values | Gate |
+|----------|--------|------|
+| `GENESIS_G7` | `on` / `warn` / `off` | G7 session gate — the only one that blocks |
+| `GENESIS_G1` | `on` / `warn` / `off` | G1 unregistered-file nudge |
+| `GENESIS_G3` | `on` / `warn` / `off` | G3 orphan TODO/FIXME nudge |
+| `GENESIS_G2_CONFIG` | `on` / `warn` / `off` | G2 quality-config guard |
+| `GENESIS_G2` | `on` / `off` | G2 pre-commit validation reminder |
+| `GENESIS_PRECOMPACT` | `on` / `off` | Pre-compaction snapshot |
+| `GENESIS_RESUME` | `on` / `off` | Session-resume loader |
+
+Every one defaults to `on`; an unset variable *is* `on`. `warn` keeps the
+gate's message but never blocks or interrupts (exit 0); `off` is silent. Only
+the first four support `warn` — the bottom three are `on`/`off`. The master
+kill switch `GENESIS_OFF=1` silences every hook at once; do not offer it in the
+walk, but honor it if the user explicitly asks to turn everything off.
+
+## 1. Read the current state
+
+Two files matter, and a value in the second overrides the first inside that repo:
+
+- **Global**: `~/.claude/settings.json` — applies everywhere.
+- **Per-project**: `<repo>/.claude/settings.json` — overrides the global value
+  in that repo only.
+
+Read both (either may be missing — treat a missing file or key as the default
+`on`). For each gate compute the effective value: project override, else
+global, else default. Print a compact dashboard before asking anything:
+
+```text
+GENESIS CONFIG — <project name | global>
+
+gate              var                 set in     effective
+G7 session        GENESIS_G7          global     warn
+G1 registration   GENESIS_G1          —          on (default)
+G3 orphan TODO    GENESIS_G3          project    off
+G2 config guard   GENESIS_G2_CONFIG   —          on (default)
+G2 commit         GENESIS_G2          —          on (default)
+pre-compaction    GENESIS_PRECOMPACT  —          on (default)
+session resume    GENESIS_RESUME      —          on (default)
+```
+
+## 2. Pick where to write
+
+If the working directory is inside a project (a git repo, or it already has
+`.claude/` or `docs/registry/`), ask once via AskUserQuestion which file to
+edit: **this project only** or **global**. Outside a project it is global — do
+not ask. Recommend per-project to loosen gates for one noisy repo, global for a
+standing default across everything.
+
+## 3. Walk every gate
+
+Ask via AskUserQuestion, batched — never one giant wall, never a free-text
+prompt for a fixed choice. Cover all seven gates in two rounds:
+
+- **Round 1** — the four warn-capable gates (`GENESIS_G7`, `GENESIS_G1`,
+  `GENESIS_G3`, `GENESIS_G2_CONFIG`), one question each, three options each.
+- **Round 2** — the three on/off gates (`GENESIS_G2`, `GENESIS_PRECOMPACT`,
+  `GENESIS_RESUME`), one question each, two options each.
+
+For each gate: name it in plain words and say what dialing it down means (e.g.
+"G7 is the only gate that blocks — `warn` advises instead, `off` is silent").
+List its legal values as options, and put the **current effective value first,
+labeled `(keep)`**, so leaving a gate untouched is one tap.
+
+If the user already named a gate and a mode when invoking the command (e.g.
+`/genesis:config g7 warn`), set that directly and skip straight to writing —
+still show the dashboard so the rest stays visible.
+
+## 4. Write the change
+
+Merge into the chosen `settings.json` under `"env"`: create the block if
+absent, and **preserve every key already there**, GENESIS or not. Write only
+the gates the user actually changed. To return a gate to the default, **remove
+its key** rather than writing `"on"`, keeping the block tidy. Never reformat or
+reorder unrelated settings.
+
+```json
+{
+  "env": {
+    "GENESIS_G7": "warn",
+    "GENESIS_G3": "off"
+  }
+}
+```
+
+If the user asked to silence everything, write `"GENESIS_OFF": "1"` instead of
+touching each gate, and say that one switch overrides all the rest until removed.
+
+## 5. Record why (G6)
+
+Softening or disabling a gate is exactly the non-obvious choice the G6 decision
+gate exists for. If this is a GENESIS project (has `docs/registry/`) and a gate
+was turned down, offer to log it with `/genesis:decision` — one line on the
+reason (too noisy here, solo repo, CI covers it). Offer, never force.
+
+## 6. Confirm back
+
+Two lines: which gates changed and their new mode, which file you wrote, and
+that it takes effect in the **next session** (the hooks read the env on start —
+start a fresh session to feel it). If you wrote `GENESIS_OFF`, say GENESIS is
+fully silent until that key is removed.

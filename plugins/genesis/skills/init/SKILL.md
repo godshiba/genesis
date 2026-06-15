@@ -23,7 +23,12 @@ Inspect the working directory first:
   stack and commands from manifests (package.json, Package.swift, Cargo.toml,
   pyproject.toml, go.mod, Makefile), derive the dependency graph from imports,
   and mine git history plus existing docs for landmines and decisions already
-  paid for. Then run only the steps with gaps (usually Interrogate's
+  paid for. Read existing design specs by shape, not by origin — `docs/specs/`,
+  `adr/`, `rfc/`, PRDs, design docs, or a tool's own spec folder (a generated
+  `*-design.md` counts) — and lift each one's chosen approach and rejected
+  alternatives into `DECISIONS.md` (citing the spec), its open questions into
+  `ISSUES.md`, even when there are too few docs to trigger `/genesis:docs`.
+  Then run only the steps with gaps (usually Interrogate's
   out-of-scope question and Phase). If the repo carries more than a handful
   of doc files, offer the `/genesis:docs` curation protocol as part of the
   retrofit — it inventories every doc, absorbs registry-shaped knowledge

@@ -137,6 +137,12 @@ HUD 插件。
 记录半截任务的状态。这个传感器就是在对的时机提醒你（或 Claude）去运行它。
 单独用也有用；一起用更好。
 
+## 报告 Bug
+
+发现传感器的问题？[提交 Bug
+报告](https://github.com/godshiba/genesis/issues/new?template=bug_report.yml)
+（选择 `genesis-usage`），或查看 [CONTRIBUTING.md](../../CONTRIBUTING.md)。
+
 ## 许可证
 
 MIT

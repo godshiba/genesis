@@ -409,6 +409,16 @@ genesis/                            市场仓库
 变成本地的 `CLAUDE.md` 改动，或一份对着本仓库、可直接用的 PR。纯 markdown 和
 shell——fork 它，改成你自己的。
 
+## 报告 Bug
+
+发现问题或有想法？提交一个 issue —— 两个表单都已预填，会询问修复所需的信息：
+
+- [报告 Bug](https://github.com/godshiba/genesis/issues/new?template=bug_report.yml)
+- [请求功能](https://github.com/godshiba/genesis/issues/new?template=feature_request.yml)
+
+请附上你的 Claude Code 版本（`claude --version`）、插件版本，以及你运行的确切
+命令。粘贴日志前请先删除其中的密钥。
+
 ## 许可证
 
 MIT

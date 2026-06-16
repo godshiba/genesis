@@ -155,6 +155,12 @@ Code спрятан за браузером или редактором. Исп�
 подсказывает вам (или Claude) запустить его в нужный момент. Полезен и сам по
 себе; вместе — лучше.
 
+## Сообщить об ошибке
+
+Нашли проблему в сенсоре? [Откройте отчёт об
+ошибке](https://github.com/godshiba/genesis/issues/new?template=bug_report.yml)
+(выберите `genesis-usage`) или см. [CONTRIBUTING.md](../../CONTRIBUTING.md).
+
 ## Лицензия
 
 MIT

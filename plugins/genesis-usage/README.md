@@ -88,24 +88,74 @@ tighter cap):
 | `GENESIS_USAGE_MODE` | `advise` | `advise` (warn), `enforce` (block so Claude closes), or `off`. |
 | `GENESIS_USAGE_THRESHOLD` | `90` | 5-hour usage % that triggers. Set `80` to fire earlier. |
 | `GENESIS_USAGE_WEEK_THRESHOLD` | `85` | 7-day usage % that triggers. |
+| `GENESIS_USAGE_MIDTURN` | `off` | `on` adds the [mid-turn watch](#mid-turn-watch-catching-a-big-single-turn) — catches a crossing *between* tool calls, not just at turn end. |
 | `GENESIS_USAGE_GRACE_SECS` | `120` | Stay silent if the window resets within this many seconds (it is about to refresh anyway). |
 | `GENESIS_USAGE_BRIDGE_MAX_AGE` | `900` | Ignore the statusline bridge file if it is older than this many seconds (stale data). |
 | `GENESIS_USAGE_NOTIFY` | `off` | `on` also posts a macOS desktop notification when the sensor fires. |
 | `GENESIS_OFF` | unset | `1` silences this and every GENESIS hook entirely. |
 
-Example — fire at 80%, and ping me even when I'm in another app:
+Example — fire at 80%, watch mid-turn, and ping me even when I'm in another app:
 
 ```json
 {
   "env": {
     "GENESIS_USAGE_THRESHOLD": "80",
+    "GENESIS_USAGE_MIDTURN": "on",
     "GENESIS_USAGE_NOTIFY": "on"
   }
 }
 ```
 
-The sensor re-reads the environment every turn, so changes take effect on the
-next turn — no restart needed (the statusline below is the one exception).
+The turn-end sensor re-reads the environment every turn, so cap/mode/notify
+changes take effect on the next turn — no restart needed. Two exceptions need a
+restart: installing the statusline (below), and toggling `GENESIS_USAGE_MIDTURN`
+(it registers a hook).
+
+---
+
+## Mid-turn watch (catching a big single turn)
+
+The default sensor checks usage **at the end of each turn** (a Stop hook). That
+is the right moment almost always — but a single large, multi-tool turn can cross
+your cap *mid-flight*, before the turn ever ends. Mid-turn watch closes that gap.
+
+Turn it on with `GENESIS_USAGE_MIDTURN=on` (default off). It adds a **PostToolUse
+hook** that runs after every tool call and reads the same usage numbers (the
+statusline keeps them fresh in real time), so a crossing is caught *between* tool
+calls:
+
+```
+  tool A ─▶ mid-turn hook: 96%? ─▶ act now ─▶ (Claude redirects) ─▶ /genesis:close
+                                                  instead of tool B
+```
+
+It follows your `GENESIS_USAGE_MODE`:
+
+- **advise** — shows a `systemMessage` warning and feeds Claude an
+  `additionalContext` note, so both you and Claude see it mid-turn.
+- **enforce** (inside a GENESIS project) — does two things: it **writes a
+  mechanical snapshot itself** to `docs/registry/.session-snapshot.md` (so your
+  state is captured even if nothing else runs — the resume loader will surface it
+  next session), **and** returns `decision: block` telling Claude to run
+  `/genesis:close` before the next tool.
+
+Two honest limits:
+
+- A hook **cannot run `/genesis:close` itself** — it steers Claude to. The
+  self-written snapshot is the guaranteed safety net behind that.
+- It only fires after a **tool call**, so a turn that is one giant pure-text reply
+  (no tools) is still only caught at turn end. In practice the turns that burn
+  quota are tool-heavy, so this covers the real danger.
+
+It reuses the same caps and the **once-per-bucket throttle** shared with the
+turn-end sensor — so a given 5-point bucket fires once, whether mid-turn or at
+turn end, never both. Default off because PostToolUse is a hot path; turn it on if
+you run long agentic turns. **Toggling it needs a Claude Code restart** (it
+registers a hook).
+
+The zero-latency alternative is your own eyes: the statusline shows `5h 96%` in
+red the moment you cross, and you can hit **Esc** and run `/genesis:close`
+yourself. Mid-turn watch is the automated version of that.
 
 ---
 

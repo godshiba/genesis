@@ -1,5 +1,27 @@
 # Changelog — genesis-usage
 
+## 1.2.0 — 2026-06-16
+
+Added: **mid-turn watch** (opt-in).
+
+The turn-end Stop sensor cannot catch a single large multi-tool turn that crosses
+a cap mid-flight. This adds an optional **PostToolUse** hook that checks usage
+after every tool call (reading the same statusline bridge, kept fresh in real
+time), so a crossing is caught between tool calls.
+
+- Enable with `GENESIS_USAGE_MIDTURN=on` (default off — PostToolUse is a hot
+  path). Follows `GENESIS_USAGE_MODE`.
+- **advise:** `systemMessage` warning + `additionalContext` for Claude, mid-turn.
+- **enforce** (in a GENESIS project): writes a mechanical snapshot to
+  `docs/registry/.session-snapshot.md` itself (guaranteed capture, surfaced by
+  the resume loader) **and** `decision: block`s so Claude runs `/genesis:close`
+  before the next tool. A hook cannot run the skill itself; the snapshot is the
+  safety net behind the directive.
+- Shares the once-per-bucket throttle with the Stop sensor (a bucket fires once,
+  mid-turn or at turn end, never both). Toggling it needs a Claude Code restart.
+- `/genesis-usage:setup` now offers it right after the cap questions; README ×3
+  and the variable reference document it. Test suite +6 scenarios (55 green).
+
 ## 1.1.0 — 2026-06-16
 
 Critical fix: the sensor never fired. It read `rate_limits` from the **Stop-hook

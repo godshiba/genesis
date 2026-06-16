@@ -206,6 +206,33 @@ urun usage-sensor.sh "{\"cwd\":\"$P\",\"session_id\":\"s-plain\"}"
 check "usage sensor advises generically outside GENESIS" 0 $RC "$OUT" "wrap up"
 rm -rf "$P"
 
+echo "== usage-sensor mid-turn (PostToolUse, opt-in) =="
+MID="usage-sensor-midturn.sh"
+T=$(genesis_fixture)
+# Default off: silent even above threshold (opt-in, hot path).
+ubridge s-mid 95 "$FAR"
+OUT=$(printf '%s' "{\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"cwd\":\"$T\",\"session_id\":\"s-mid\"}" | "$USCRIPTS/$MID" 2>&1); RC=$?
+check "mid-turn sensor silent when MIDTURN unset (opt-in)" 0 $RC "$OUT" ""
+[ -z "$OUT" ] || { echo "FAIL  mid-turn should be silent by default"; FAIL=$((FAIL+1)); PASS=$((PASS-1)); }
+# advise: warns the user and feeds Claude additionalContext.
+OUT=$(printf '%s' "{\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"cwd\":\"$T\",\"session_id\":\"s-mid\"}" | GENESIS_USAGE_MIDTURN=on GENESIS_USAGE_MODE=advise "$USCRIPTS/$MID" 2>&1); RC=$?
+check "mid-turn advise injects additionalContext" 0 $RC "$OUT" "additionalContext"
+check "mid-turn advise names /genesis:close" 0 $RC "$OUT" "/genesis:close"
+# enforce: decision:block AND a mechanical snapshot written by the hook itself.
+ubridge s-mid2 96 "$FAR"
+OUT=$(printf '%s' "{\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"cwd\":\"$T\",\"session_id\":\"s-mid2\"}" | GENESIS_USAGE_MIDTURN=on GENESIS_USAGE_MODE=enforce "$USCRIPTS/$MID" 2>&1); RC=$?
+check "mid-turn enforce blocks (decision:block)" 0 $RC "$OUT" "\"decision\": \"block\""
+if [ -f "$T/docs/registry/.session-snapshot.md" ]; then
+  echo "PASS  mid-turn enforce writes a mechanical snapshot"; PASS=$((PASS+1))
+else
+  echo "FAIL  mid-turn enforce should write a snapshot"; FAIL=$((FAIL+1))
+fi
+# Shared throttle: the Stop sensor stays silent for a bucket mid-turn already fired.
+OUT=$(printf '%s' "{\"hook_event_name\":\"Stop\",\"cwd\":\"$T\",\"session_id\":\"s-mid2\",\"stop_hook_active\":false}" | GENESIS_USAGE_MODE=enforce "$USCRIPTS/usage-sensor.sh" 2>&1); RC=$?
+check "Stop sensor silent for a bucket already fired mid-turn (shared throttle)" 0 $RC "$OUT" ""
+[ -z "$OUT" ] || { echo "FAIL  shared throttle should silence Stop after mid-turn fired"; FAIL=$((FAIL+1)); PASS=$((PASS-1)); }
+rm -rf "$T"
+
 echo "== gate config (modes + kill switch) =="
 T=$(genesis_fixture); echo change > "$T/src/new.txt"
 OUT=$(printf '%s' "{\"cwd\":\"$T\",\"stop_hook_active\":false}" | GENESIS_G7=warn "$SCRIPTS/g7-session-guard.sh" 2>&1); RC=$?

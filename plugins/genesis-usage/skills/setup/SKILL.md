@@ -35,15 +35,26 @@ first-class; present them as a pair:
 
 - **5-hour cap** - usage %% that triggers the warning (default 90).
 - **7-day (weekly) cap** - usage %% that triggers the weekly warning (default 85).
+- **Mid-turn watch** - `on`/`off` (default off). Ask this **right after the two
+  caps**, because it builds on them. Describe it plainly: the normal sensor only
+  checks at the end of each turn, so a single large multi-tool turn can blow past
+  the cap before it ever fires. Turning this on adds a PostToolUse hook that
+  checks the same usage numbers *after every tool call*, so a crossing is caught
+  between tools - in `advise` it warns you and Claude mid-turn; in `enforce`
+  (inside a GENESIS project) it writes a snapshot itself and tells Claude to run
+  `/genesis:close` before the next tool. Default off because it runs on a hot
+  path; suggest `on` to anyone who runs long agentic turns. It reuses the same
+  caps and the once-per-bucket throttle, so it adds no new tuning.
 - **Mode** - `advise` (warn in the terminal, default), `enforce` (block the
-  turn so Claude runs `/genesis:close`), or `off`.
+  turn so Claude runs `/genesis:close`), or `off`. Note: mid-turn watch follows
+  this same mode.
 - **Desktop notification** - `on`/`off` (default off). When on, the sensor also
   posts a macOS notification, useful when you are working in another app.
 - **Statusline** - required data feed (see step 4). Default to installing it;
   only skip if the user already runs a statusline they will not replace - and
   warn them the sensor cannot fire without one.
 
-Keep it to one round: present all five with their current values, take the
+Keep it to one round: present all six with their current values, take the
 answers, done. Efficient is fine - silent is not. Even when the user only cares
 about the 5-hour cap, show the weekly cap's value so it is a visible choice, not
 a hidden default.
@@ -62,25 +73,39 @@ block tidy:
     "GENESIS_USAGE_THRESHOLD": "80",
     "GENESIS_USAGE_WEEK_THRESHOLD": "80",
     "GENESIS_USAGE_MODE": "advise",
+    "GENESIS_USAGE_MIDTURN": "on",
     "GENESIS_USAGE_NOTIFY": "on"
   }
 }
 ```
 
+Write `GENESIS_USAGE_MIDTURN` only when the user turns it on (default off, so
+omit it otherwise to keep the block tidy).
+
 For a **per-project** cap instead of global, write the same `"env"` block into
 that project's `.claude/settings.json` - it overrides the global default there.
-This is the right answer when only some repos need a tighter cap.
+This is the right answer when only some repos need a tighter cap (or want mid-turn
+watch in just one repo).
 
 Full variable reference:
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
-| `GENESIS_USAGE_MODE` | `advise` | `advise`, `enforce`, or `off`. |
+| `GENESIS_USAGE_MODE` | `advise` | `advise`, `enforce`, or `off`. Applies to both the turn-end and mid-turn sensors. |
 | `GENESIS_USAGE_THRESHOLD` | `90` | 5-hour usage %% that triggers. |
 | `GENESIS_USAGE_WEEK_THRESHOLD` | `85` | 7-day usage %% that triggers. |
+| `GENESIS_USAGE_MIDTURN` | `off` | `on` adds the PostToolUse mid-turn watch (catches a crossing between tool calls). |
 | `GENESIS_USAGE_GRACE_SECS` | `120` | Stay silent if the window resets within this many seconds. |
 | `GENESIS_USAGE_BRIDGE_MAX_AGE` | `900` | Ignore the statusline bridge file if older than this many seconds. |
 | `GENESIS_USAGE_NOTIFY` | `off` | `on` posts a macOS desktop notification when the sensor fires. |
+
+**Changing it later by hand:** edit the same `"env"` block in
+`~/.claude/settings.json` (global) or a repo's `.claude/settings.json`
+(per-project). For example, to turn mid-turn watch on globally, add
+`"GENESIS_USAGE_MIDTURN": "on"`; to turn it off, set it to `"off"` or remove the
+line. Toggling the mid-turn hook **on or off requires restarting Claude Code**
+(it registers a new hook); the caps, mode, and notify settings re-read every turn
+and need no restart.
 
 `enforce` only blocks inside a GENESIS project (one with `docs/registry/`);
 elsewhere it falls back to `advise`. `GENESIS_OFF=1` silences this and every
@@ -108,6 +133,8 @@ plainly the sensor will stay silent until a feed exists.
 
 ## 5. Confirm back
 
-Tell the user, in two lines: the effective cap/mode/notify, and that the sensor
-is live now (it re-reads the env on every turn). If you wired the statusline,
-remind them to restart.
+Tell the user, in two lines: the effective cap/mode/midturn/notify, and that the
+turn-end sensor is live now (it re-reads the env on every turn). If you wired the
+statusline, or turned mid-turn watch on or off, remind them to **restart Claude
+Code** - both register/​change a hook or statusline and only take effect on a
+fresh session.

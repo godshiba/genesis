@@ -74,23 +74,52 @@ state in SESSION_LOG before the cutoff.
 | `GENESIS_USAGE_MODE` | `advise` | `advise`（提醒）、`enforce`（阻断以让 Claude 收尾）或 `off`。 |
 | `GENESIS_USAGE_THRESHOLD` | `90` | 触发的 5 小时用量百分比。设 `80` 可更早触发。 |
 | `GENESIS_USAGE_WEEK_THRESHOLD` | `85` | 触发的每周用量百分比。 |
+| `GENESIS_USAGE_MIDTURN` | `off` | `on` 启用[回合中途监测](#回合中途监测抓住单个大回合) — 在工具调用*之间*抓住越限，而不仅是回合结束时。 |
 | `GENESIS_USAGE_GRACE_SECS` | `120` | 若窗口在这么多秒内重置则保持沉默（反正它马上要刷新）。 |
+| `GENESIS_USAGE_BRIDGE_MAX_AGE` | `900` | 若状态栏桥接文件超过这么多秒则忽略（数据过期）。 |
 | `GENESIS_USAGE_NOTIFY` | `off` | `on` 在传感器触发时额外发送 macOS 桌面通知。 |
 | `GENESIS_OFF` | 未设置 | `1` 完全关闭本插件及所有 GENESIS 钩子。 |
 
-示例 — 在 80% 触发，并且即使我在别的应用里也要提醒我：
+示例 — 在 80% 触发、回合中途监测，并且即使我在别的应用里也要提醒我：
 
 ```json
 {
   "env": {
     "GENESIS_USAGE_THRESHOLD": "80",
+    "GENESIS_USAGE_MIDTURN": "on",
     "GENESIS_USAGE_NOTIFY": "on"
   }
 }
 ```
 
-传感器每个回合都会重读环境变量，所以改动在下一个回合即生效 — 无需重启
-（下面的状态行是唯一例外）。
+回合结束传感器每个回合都会重读环境变量，所以阈值/模式/通知的改动在下一个回合即
+生效 — 无需重启。两个例外需要重启：安装状态栏（见下），以及切换
+`GENESIS_USAGE_MIDTURN`（它会注册一个钩子）。
+
+---
+
+## 回合中途监测（抓住单个大回合）
+
+默认传感器在**每个回合结束时**检查用量（Stop 钩子）。几乎总是对的时机 —— 但
+一个使用大量工具的大回合可能在*进行途中*就越过上限，回合还没结束。回合中途
+监测填补了这个空隙。
+
+用 `GENESIS_USAGE_MIDTURN=on` 开启（默认 off）。它新增一个 **PostToolUse** 钩子，
+在每次工具调用后运行，读取同一份用量数字（状态栏实时保持其新鲜），所以越限会在
+工具调用*之间*被抓住。它遵循你的 `GENESIS_USAGE_MODE`：
+
+- **advise** —— 显示 `systemMessage` 警告并给 Claude 一条 `additionalContext`
+  提示，所以回合中途你和 Claude 都能看到。
+- **enforce**（在 GENESIS 项目内）—— 做两件事：**自己写一份机械快照**到
+  `docs/registry/.session-snapshot.md`（即使别的什么都没运行，状态也已捕获 ——
+  恢复加载器会在下次会话中呈现它），**并**返回 `decision: block`，让 Claude 在
+  下一个工具之前运行 `/genesis:close`。
+
+两个诚实的局限：钩子**不能自己运行 `/genesis:close`** —— 它只能引导 Claude
+（快照是背后的可靠保障）；而且它只在**工具调用**后触发，所以一个超大的纯文本
+回复仍然只在回合结束时被抓住。它复用相同的阈值，以及与回合结束传感器共享的
+「每 5 分档位一次」节流，所以一个档位只触发一次 —— 要么回合中途，要么回合
+结束，不会两次。**切换它需要重启 Claude Code。**
 
 ---
 

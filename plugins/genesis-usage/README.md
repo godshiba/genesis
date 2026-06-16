@@ -26,6 +26,10 @@ another one. It answers a different question: not *"how much have I used?"* but
    actually working, Claude will warn you to run `/genesis:close` so you don't
    lose your place. The rest of this page is for when you want to tune it.
 
+   Let `/genesis-usage:setup` install the **statusline** when it offers — it is
+   the sensor's only source of usage data (see [What it actually
+   does](#what-it-actually-does)). Without it the sensor stays silent.
+
 **One caveat, told honestly:** the usage numbers only exist on **Claude.ai
 Pro/Max** accounts (Claude Code v1.0.80+), and only **after Claude's first reply
 in a session**. On API-key billing there is no rate-limit data, so the sensor
@@ -35,14 +39,27 @@ stays silent — that is expected, not a bug.
 
 ## What it actually does
 
-Claude Code passes a subscriber `rate_limits` object on hook stdin — `five_hour`
-and `seven_day` windows, each with `used_percentage` and `resets_at`. A **Stop
-hook** (runs when each turn ends) reads it and decides whether to speak:
+Claude Code exposes the subscriber `rate_limits` object — `five_hour` and
+`seven_day` windows, each with `used_percentage` and `resets_at` — to the
+**statusline** input only; it is **not** present in hook input. So the sensor is
+two cooperating parts:
 
-- **advise** (default) — prints a one-line recommendation to your terminal,
-  then lets the turn end normally.
-- **enforce** — blocks the turn so Claude runs `/genesis:close` before ending.
-  Only inside a GENESIS project; elsewhere it falls back to advise.
+1. The **statusline** (which does receive `rate_limits`) writes the latest
+   numbers to a small per-session file in your temp dir on each render — the
+   *bridge*.
+2. A **Stop hook** (runs when each turn ends) reads that bridge file and decides
+   whether to speak.
+
+This is why the statusline is **required**, not cosmetic: it is the sensor's only
+window onto your usage. `/genesis-usage:setup` installs both.
+
+The Stop hook then acts:
+
+- **advise** (default) — shows a one-line warning (`systemMessage`) and lets the
+  turn end normally.
+- **enforce** — blocks the turn (`decision: block`) so Claude runs
+  `/genesis:close` before ending. Only inside a GENESIS project; elsewhere it
+  falls back to advise.
 
 It fires **at most once per rising 5-point usage bucket per session**, and only
 when the window's reset is still far enough out to actually risk a cutoff — a
@@ -72,6 +89,7 @@ tighter cap):
 | `GENESIS_USAGE_THRESHOLD` | `90` | 5-hour usage % that triggers. Set `80` to fire earlier. |
 | `GENESIS_USAGE_WEEK_THRESHOLD` | `85` | 7-day usage % that triggers. |
 | `GENESIS_USAGE_GRACE_SECS` | `120` | Stay silent if the window resets within this many seconds (it is about to refresh anyway). |
+| `GENESIS_USAGE_BRIDGE_MAX_AGE` | `900` | Ignore the statusline bridge file if it is older than this many seconds (stale data). |
 | `GENESIS_USAGE_NOTIFY` | `off` | `on` also posts a macOS desktop notification when the sensor fires. |
 | `GENESIS_OFF` | unset | `1` silences this and every GENESIS hook entirely. |
 
@@ -103,24 +121,33 @@ required.
 
 ---
 
-## Optional statusline
+## The statusline (required data feed)
 
-A lean one-line readout — `<model>  ctx 38%  5h 91% (23m)  7d 62% (3d4h)  <branch>` —
+The statusline does double duty: it is both the readout you see and the **only
+source of `rate_limits`** the sensor has (it writes the bridge file the Stop hook
+reads). Install it via `/genesis-usage:setup`, or the sensor cannot fire.
+
+The readout is a lean one line — `<model>  ctx 38%  5h 91% (23m)  7d 62% (3d4h)  <branch>` —
 with usage colored green/yellow/red and a dimmed countdown after each figure
 showing when that window refreshes. The first field is whatever model you are
-running; the last is your current git branch. It is **opt-in** (only one statusline can be active at
-a time, so the plugin never overrides yours). `/genesis-usage:setup` wires it.
-Deliberately minimal: no tool/agent/todo parsing, no boxes. If you want a full
-HUD, run a dedicated HUD plugin alongside this sensor.
+running; the last is your current git branch.
+
+Only one statusline can be active at a time, so setup never overrides an existing
+one without asking. If you already run another statusline (e.g. a full HUD) and
+do not want to replace it, the sensor cannot get its data — that is the one real
+limitation of relying on the statusline feed. Deliberately minimal otherwise: no
+tool/agent/todo parsing, no boxes.
 
 ---
 
 ## Troubleshooting
 
 - **I never see anything.** Most likely working as intended. Check, in order:
-  are you on Pro/Max (not API keys)? Has Claude replied at least once this
-  session? Are you actually above the threshold? Is `GENESIS_USAGE_MODE` set to
-  `off`, or `GENESIS_OFF=1` set?
+  **is the genesis-usage statusline installed?** (it is the sensor's only data
+  feed — run `/genesis-usage:setup` and accept the statusline). Are you on
+  Pro/Max (not API keys)? Has Claude replied at least once this session? Are you
+  actually above the threshold? Is `GENESIS_USAGE_MODE` set to `off`, or
+  `GENESIS_OFF=1` set?
 - **It warned once and went quiet.** By design — it fires once per rising
   5-point bucket per session, so it will speak again at the next bucket (e.g.
   90 → 95), not every turn.
@@ -133,10 +160,12 @@ HUD, run a dedicated HUD plugin alongside this sensor.
 
 ## Fail-open and privacy
 
-Silent without `python3`, without `rate_limits` (API-key users), or on any parse
-error — it never blocks a turn in `advise` mode, and never blocks outside a
-GENESIS project. It reads only what Claude Code already hands it on stdin, makes
-no network calls, and writes only a tiny throttle file under your temp dir.
+Silent without `python3`, without the statusline bridge file (API-key users, or
+no statusline installed), or on any parse error — it never blocks a turn in
+`advise` mode, and never blocks outside a GENESIS project. It reads only what
+Claude Code already hands it (hook stdin + the statusline input), makes no
+network calls, and writes only two small files under your temp dir: a per-session
+throttle file and the per-session rate-limits bridge file.
 
 ---
 

@@ -1,18 +1,22 @@
 #!/bin/bash
 # GENESIS usage sensor (Stop hook).
 #
-# The missing trigger for the G7 emergency close. Claude Code passes a
-# subscriber `rate_limits` object on stdin (5-hour + 7-day windows, Pro/Max
-# only, v1.0.80+). At the end of each turn this reads it and, when usage crosses
-# a threshold while a reset is still far enough out to risk a cutoff, it acts:
+# The missing trigger for the G7 emergency close. Claude Code exposes the
+# subscriber `rate_limits` object (5-hour + 7-day windows, Pro/Max only,
+# v1.0.80+) to the STATUSLINE input only - it is NOT present in hook input. So
+# the companion statusline writes the latest rate_limits to a per-session bridge
+# file on each render, and this Stop hook reads that file. At the end of each
+# turn it checks usage and, when a window crosses a threshold while a reset is
+# still far enough out to risk a cutoff, it acts:
 #
-#   advise  (default) - prints a recommendation to stderr (shown inline), exits 0.
-#   enforce           - blocks the stop (exit 2) so Claude runs /genesis:close
-#                       before the turn ends. Only in a GENESIS project.
+#   advise  (default) - emits a systemMessage warning (visible, non-blocking).
+#   enforce           - blocks the stop (decision:block) so Claude runs
+#                       /genesis:close before ending. Only in a GENESIS project.
 #
-# A sensor, not a HUD: it says nothing until you are near a cap, and fires at
-# most once per rising 5-point usage bucket per session. Fails open - silent
-# without python3, without rate_limits (API users), or on any parse error.
+# Requires the genesis-usage statusline (the only source of rate_limits). A
+# sensor, not a HUD: silent until near a cap, fires at most once per rising
+# 5-point usage bucket per session. Fails open - silent without python3, without
+# a fresh bridge file (API users, statusline not installed), or on any error.
 set -u
 
 # Global kill switch: GENESIS_OFF=1 silences every GENESIS hook.
@@ -22,8 +26,11 @@ command -v python3 >/dev/null 2>&1 || exit 0
 
 input=$(cat 2>/dev/null) || exit 0
 
-tok=$(printf '%s' "$input" | python3 -c '
-import json, os, sys, time, tempfile, hashlib, shutil, subprocess
+# python prints the hook's JSON output (systemMessage / decision:block) straight
+# to stdout; we pass it through and always exit 0 (blocking is via decision:block,
+# not the exit code). Any error => empty stdout => Claude proceeds normally.
+printf '%s' "$input" | python3 -c '
+import json, os, sys, time, tempfile, shutil, subprocess
 
 def num(x):
     try:
@@ -34,11 +41,11 @@ def num(x):
 try:
     d = json.load(sys.stdin)
 except Exception:
-    print("NONE"); sys.exit(0)
+    sys.exit(0)
 
 mode = os.environ.get("GENESIS_USAGE_MODE", "advise").strip().lower()
 if mode == "off":
-    print("NONE"); sys.exit(0)
+    sys.exit(0)
 
 def env_float(name, default):
     try:
@@ -46,15 +53,34 @@ def env_float(name, default):
     except (TypeError, ValueError):
         return default
 
-th5 = env_float("GENESIS_USAGE_THRESHOLD", 90.0)
-th7 = env_float("GENESIS_USAGE_WEEK_THRESHOLD", 85.0)
+th5   = env_float("GENESIS_USAGE_THRESHOLD", 90.0)
+th7   = env_float("GENESIS_USAGE_WEEK_THRESHOLD", 85.0)
 grace = env_float("GENESIS_USAGE_GRACE_SECS", 120.0)
+fresh = env_float("GENESIS_USAGE_BRIDGE_MAX_AGE", 900.0)
 
-rl = d.get("rate_limits") or {}
 cwd = d.get("cwd") or ""
 sid = d.get("session_id") or ""
 stop_active = bool(d.get("stop_hook_active", False))
 now = time.time()
+
+safe = "".join(c for c in sid if c.isalnum() or c in "-_") or "anon"
+
+# rate_limits is not in the hook payload; read the statusline bridge file.
+def read_bridge():
+    p = os.path.join(tempfile.gettempdir(), "genesis-usage-rl." + safe + ".json")
+    try:
+        with open(p) as f:
+            b = json.load(f)
+    except Exception:
+        return None
+    ts = num(b.get("ts"))
+    if ts is None or (now - ts) > fresh:
+        return None
+    return b.get("rate_limits") or {}
+
+rl = read_bridge()
+if not rl:
+    sys.exit(0)
 
 def window(name, thresh):
     w = rl.get(name) or {}
@@ -65,8 +91,7 @@ def window(name, thresh):
     if resets is not None and (resets - now) <= grace:
         return None
     # Sane eta only: a 5h window resets within 5h, a 7d within 7d. Anything
-    # beyond ~8 days is garbage or sentinel data - show "reset time unknown"
-    # rather than an absurd countdown.
+    # beyond ~8 days is garbage or sentinel data - show "reset time unknown".
     delta = (resets - now) if resets is not None else None
     eta = int(delta) if (delta is not None and 0 < delta <= 8 * 24 * 3600) else None
     return {"used": used, "eta": eta}
@@ -74,12 +99,10 @@ def window(name, thresh):
 w5 = window("five_hour", th5)
 w7 = window("seven_day", th7)
 if not w5 and not w7:
-    print("NONE"); sys.exit(0)
+    sys.exit(0)
 
 worst = max([w["used"] for w in (w5, w7) if w])
 bucket = int(worst // 5 * 5)
-key = sid or hashlib.sha1(cwd.encode("utf-8", "replace")).hexdigest()[:16]
-safe = "".join(c for c in key if c.isalnum() or c in "-_") or "anon"
 state = os.path.join(tempfile.gettempdir(), "genesis-usage." + safe + ".state")
 last = -1
 try:
@@ -88,7 +111,7 @@ try:
 except Exception:
     last = -1
 if bucket <= last:
-    print("NONE"); sys.exit(0)
+    sys.exit(0)
 try:
     with open(state, "w") as f:
         f.write(str(bucket))
@@ -116,7 +139,7 @@ else:
 
 enforce = (mode == "enforce") and is_genesis
 if enforce and stop_active:
-    print("NONE"); sys.exit(0)
+    sys.exit(0)
 
 notify = os.environ.get("GENESIS_USAGE_NOTIFY", "off").strip().lower() in ("on", "1", "true")
 if notify and shutil.which("osascript"):
@@ -129,11 +152,14 @@ if notify and shutil.which("osascript"):
     except Exception:
         pass
 
-sys.stderr.write(head + " " + action + "\n")
-print("BLOCK" if enforce else "ADVISE")
-') || exit 0
-
-case "$tok" in
-  BLOCK) exit 2 ;;
-  *) exit 0 ;;
-esac
+msg = head + " " + action
+if enforce:
+    # exit 0 + decision:block prevents the stop and feeds reason to Claude,
+    # which then runs /genesis:close. stop_hook_active (above) guards the loop.
+    print(json.dumps({"decision": "block", "reason": msg}))
+else:
+    # systemMessage is shown to the user without blocking the turn.
+    print(json.dumps({"systemMessage": msg}))
+sys.exit(0)
+'
+exit 0

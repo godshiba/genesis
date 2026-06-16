@@ -45,6 +45,14 @@ urun() { # genesis-usage script json -> sets OUT and RC (stdout+stderr combined)
   OUT=$(printf '%s' "$2" | "$USCRIPTS/$1" 2>&1); RC=$?
 }
 
+# rate_limits reaches only the statusline, not hooks. The statusline writes a
+# per-session bridge file the Stop sensor reads. Tests simulate that feed.
+ubridge() { # sid used5 reset5 [ts_offset_secs]
+  local ts; ts=$(( $(date +%s) + ${4:-0} ))
+  printf '{"rate_limits":{"five_hour":{"used_percentage":%s,"resets_at":%s}},"ts":%s}' \
+    "$2" "$3" "$ts" > "$TMPDIR/genesis-usage-rl.$1.json"
+}
+
 genesis_fixture() { # creates a GENESIS git repo, echoes its path
   local t; t=$(mktemp -d)
   git -C "$t" init -q -b main
@@ -163,23 +171,38 @@ rm -rf "$T"
 echo "== usage-sensor (genesis-usage) =="
 FAR=$(( $(date +%s) + 3600 ))   # realistic reset ~1h out, beyond the grace window
 T=$(genesis_fixture)
-urun usage-sensor.sh "{\"cwd\":\"$T\",\"session_id\":\"s-below\",\"rate_limits\":{\"five_hour\":{\"used_percentage\":40,\"resets_at\":$FAR}}}"
+# Stop payloads carry NO rate_limits (the real hook input shape); usage comes
+# from the bridge file the statusline writes.
+ubridge s-below 40 "$FAR"
+urun usage-sensor.sh "{\"cwd\":\"$T\",\"session_id\":\"s-below\"}"
 check "usage sensor silent below threshold" 0 $RC "$OUT" ""
 [ -z "$OUT" ] || { echo "FAIL  usage sensor should be silent below threshold"; FAIL=$((FAIL+1)); PASS=$((PASS-1)); }
-urun usage-sensor.sh "{\"cwd\":\"$T\",\"session_id\":\"s-adv\",\"rate_limits\":{\"five_hour\":{\"used_percentage\":95,\"resets_at\":$FAR}}}"
+ubridge s-adv 95 "$FAR"
+urun usage-sensor.sh "{\"cwd\":\"$T\",\"session_id\":\"s-adv\"}"
 check "usage sensor advises near 5h cap (recommends /genesis:close)" 0 $RC "$OUT" "/genesis:close"
-urun usage-sensor.sh "{\"cwd\":\"$T\",\"session_id\":\"s-adv\",\"rate_limits\":{\"five_hour\":{\"used_percentage\":95,\"resets_at\":$FAR}}}"
+check "usage sensor advise emits systemMessage (visible, non-blocking)" 0 $RC "$OUT" "systemMessage"
+urun usage-sensor.sh "{\"cwd\":\"$T\",\"session_id\":\"s-adv\"}"
 check "usage sensor throttles repeat in same bucket" 0 $RC "$OUT" ""
 [ -z "$OUT" ] || { echo "FAIL  usage sensor should throttle repeat in same bucket"; FAIL=$((FAIL+1)); PASS=$((PASS-1)); }
-OUT=$(printf '%s' "{\"cwd\":\"$T\",\"session_id\":\"s-enf\",\"rate_limits\":{\"five_hour\":{\"used_percentage\":96,\"resets_at\":$FAR}}}" | GENESIS_USAGE_MODE=enforce "$USCRIPTS/usage-sensor.sh" 2>&1); RC=$?
-check "usage sensor enforce blocks the stop" 2 $RC "$OUT" "/genesis:close"
-OUT=$(printf '%s' "{\"cwd\":\"$T\",\"session_id\":\"s-enf2\",\"stop_hook_active\":true,\"rate_limits\":{\"five_hour\":{\"used_percentage\":96,\"resets_at\":$FAR}}}" | GENESIS_USAGE_MODE=enforce "$USCRIPTS/usage-sensor.sh" 2>&1); RC=$?
+ubridge s-enf 96 "$FAR"
+OUT=$(printf '%s' "{\"cwd\":\"$T\",\"session_id\":\"s-enf\"}" | GENESIS_USAGE_MODE=enforce "$USCRIPTS/usage-sensor.sh" 2>&1); RC=$?
+check "usage sensor enforce blocks the stop (decision:block, exit 0)" 0 $RC "$OUT" "\"decision\": \"block\""
+check "usage sensor enforce names /genesis:close in the block reason" 0 $RC "$OUT" "/genesis:close"
+ubridge s-enf2 96 "$FAR"
+OUT=$(printf '%s' "{\"cwd\":\"$T\",\"session_id\":\"s-enf2\",\"stop_hook_active\":true}" | GENESIS_USAGE_MODE=enforce "$USCRIPTS/usage-sensor.sh" 2>&1); RC=$?
 check "usage sensor enforce respects stop loop guard" 0 $RC "$OUT" ""
+# No bridge file at all: API users, or statusline not installed.
 urun usage-sensor.sh "{\"cwd\":\"$T\",\"session_id\":\"s-nodata\"}"
-check "usage sensor silent without rate_limits (API users)" 0 $RC "$OUT" ""
+check "usage sensor silent without a bridge file (API users / no statusline)" 0 $RC "$OUT" ""
+# Stale bridge: data older than the freshness window is ignored.
+ubridge s-stale 97 "$FAR" -1200
+urun usage-sensor.sh "{\"cwd\":\"$T\",\"session_id\":\"s-stale\"}"
+check "usage sensor ignores a stale bridge file" 0 $RC "$OUT" ""
+[ -z "$OUT" ] || { echo "FAIL  usage sensor should ignore a stale bridge"; FAIL=$((FAIL+1)); PASS=$((PASS-1)); }
 rm -rf "$T"
 P=$(mktemp -d)
-urun usage-sensor.sh "{\"cwd\":\"$P\",\"session_id\":\"s-plain\",\"rate_limits\":{\"five_hour\":{\"used_percentage\":97,\"resets_at\":$FAR}}}"
+ubridge s-plain 97 "$FAR"
+urun usage-sensor.sh "{\"cwd\":\"$P\",\"session_id\":\"s-plain\"}"
 check "usage sensor advises generically outside GENESIS" 0 $RC "$OUT" "wrap up"
 rm -rf "$P"
 
@@ -202,7 +225,8 @@ rm -rf "$T"
 # desktop notification on the host running the tests.
 mkdir -p "$TMPDIR/fakebin"; printf '#!/bin/sh\nexit 0\n' > "$TMPDIR/fakebin/osascript"; chmod +x "$TMPDIR/fakebin/osascript"
 T=$(genesis_fixture)
-OUT=$(printf '%s' "{\"cwd\":\"$T\",\"session_id\":\"s-notify\",\"rate_limits\":{\"five_hour\":{\"used_percentage\":97,\"resets_at\":$FAR}}}" | PATH="$TMPDIR/fakebin:$PATH" GENESIS_USAGE_NOTIFY=on "$USCRIPTS/usage-sensor.sh" 2>&1); RC=$?
+ubridge s-notify 97 "$FAR"
+OUT=$(printf '%s' "{\"cwd\":\"$T\",\"session_id\":\"s-notify\"}" | PATH="$TMPDIR/fakebin:$PATH" GENESIS_USAGE_NOTIFY=on "$USCRIPTS/usage-sensor.sh" 2>&1); RC=$?
 check "usage sensor advises cleanly with NOTIFY=on (stubbed, no real notification)" 0 $RC "$OUT" "/genesis:close"
 rm -rf "$T"
 
@@ -215,6 +239,14 @@ check "statusline shows reset countdown" 0 $RC "$OUT" "(2h"
 OUT=$(printf '%s' "{\"model\":{\"display_name\":\"Opus\"},\"rate_limits\":{\"five_hour\":{\"used_percentage\":69,\"resets_at\":9999999999}}}" | bash "$SL" 2>&1); RC=$?
 check "statusline omits absurd reset countdown" 0 $RC "$OUT" "5h 69%"
 printf '%s' "$OUT" | grep -q '(' && { echo "FAIL  statusline should omit absurd countdown"; FAIL=$((FAIL+1)); } || true
+# The statusline's second job: write the bridge file the Stop sensor reads.
+rm -f "$TMPDIR/genesis-usage-rl.s-bridge.json"
+printf '%s' "{\"session_id\":\"s-bridge\",\"model\":{\"display_name\":\"Opus\"},\"rate_limits\":{\"five_hour\":{\"used_percentage\":88,\"resets_at\":$(( NOWT + 3600 ))}}}" | bash "$SL" >/dev/null 2>&1
+if [ -f "$TMPDIR/genesis-usage-rl.s-bridge.json" ] && grep -q '"used_percentage": 88' "$TMPDIR/genesis-usage-rl.s-bridge.json"; then
+  echo "PASS  statusline writes the per-session rate_limits bridge file"; PASS=$((PASS+1))
+else
+  echo "FAIL  statusline should write the bridge file"; FAIL=$((FAIL+1))
+fi
 
 echo
 echo "passed: $PASS  failed: $FAIL"

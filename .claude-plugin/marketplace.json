@@ -14,7 +14,7 @@
     {
       "name": "genesis-usage",
       "source": "./plugins/genesis-usage",
-      "description": "A usage sensor, not a HUD: reads Claude Code's subscriber rate_limits and recommends or auto-triggers /genesis:close before a 5-hour or weekly cutoff strands your work.",
+      "description": "A usage sensor, not a HUD: the statusline feeds Claude Code's subscriber rate_limits to a Stop-hook sensor that recommends or auto-triggers /genesis:close before a 5-hour or weekly cutoff strands your work.",
       "category": "workflow"
     }
   ]

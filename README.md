@@ -406,11 +406,13 @@ shell — [fork it](#evolving-genesis) and make it yours.
 ## Companion: genesis-usage
 
 A separate, optional plugin in this marketplace — a usage **sensor, not a HUD**.
-It reads Claude Code's subscriber `rate_limits` (the 5-hour and 7-day windows, on
-a Stop hook) and, when you near a cap with the reset still far off, recommends or
-auto-triggers `/genesis:close` so a session ends with a clean handoff instead of
-a hard cutoff. It is the *trigger* half of the G7 emergency close. Optional
-statusline and desktop notifications; same per-project/global env model.
+Claude Code exposes the subscriber `rate_limits` (5-hour and 7-day windows) to
+the statusline, so the statusline feeds them to a Stop-hook sensor that, when you
+near a cap with the reset still far off, recommends or auto-triggers
+`/genesis:close` so a session ends with a clean handoff instead of a hard cutoff.
+It is the *trigger* half of the G7 emergency close. The one-line statusline is the
+required data feed; desktop notifications optional; same per-project/global env
+model.
 
 ```text
 /plugin install genesis-usage@godshiba

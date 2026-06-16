@@ -1,10 +1,15 @@
 #!/bin/bash
-# GENESIS usage statusline (optional, opt-in via /genesis-usage:setup).
+# GENESIS usage statusline (required data feed + optional readout).
 #
 # A lean one-line readout - model, context %, 5h/7d usage %, git branch - so the
 # human sensor sees the numbers without a separate window. Deliberately NOT a
 # HUD: no tool/agent/todo parsing, no boxes. Usage segments color green/yellow/
 # red. Fails open: missing fields are simply omitted.
+#
+# It also has a second job: rate_limits is exposed ONLY to the statusline input,
+# never to hooks. So on each render this writes the latest rate_limits to a
+# per-session bridge file that the Stop-hook sensor reads. The sensor cannot see
+# usage without this feed - that is why setup installs the statusline.
 set -u
 
 command -v python3 >/dev/null 2>&1 || { printf 'genesis-usage'; exit 0; }
@@ -12,7 +17,7 @@ command -v python3 >/dev/null 2>&1 || { printf 'genesis-usage'; exit 0; }
 input=$(cat 2>/dev/null) || exit 0
 
 printf '%s' "$input" | python3 -c '
-import json, sys, time, subprocess
+import json, sys, time, tempfile, os, subprocess
 
 def num(x):
     try:
@@ -66,7 +71,20 @@ except Exception:
 model = (d.get("model") or {}).get("display_name") or "?"
 ctx = num((d.get("context_window") or {}).get("used_percentage"))
 rl = d.get("rate_limits") or {}
+sid = d.get("session_id") or ""
 cwd = (d.get("workspace") or {}).get("current_dir") or d.get("cwd") or ""
+
+# Bridge: hand the Stop-hook sensor the rate_limits it cannot see itself.
+if sid and rl:
+    safe = "".join(c for c in sid if c.isalnum() or c in "-_") or "anon"
+    try:
+        p = os.path.join(tempfile.gettempdir(), "genesis-usage-rl." + safe + ".json")
+        tmp = p + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump({"rate_limits": rl, "ts": now}, f)
+        os.replace(tmp, p)
+    except Exception:
+        pass
 
 parts = [model]
 if ctx is not None:

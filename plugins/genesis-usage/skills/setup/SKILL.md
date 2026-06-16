@@ -21,6 +21,12 @@ starts sending `rate_limits`. On API-key-only accounts it stays silent by
 design. If the user is on API keys, say so plainly and stop - configuring it
 will not make data appear.
 
+**Critical:** `rate_limits` is delivered to the **statusline** input only, never
+to hook input. The sensor is a Stop hook, so it gets its data from a bridge file
+the statusline writes each render. **The statusline is therefore required, not
+optional** - without it the sensor has no usage data and never fires. Treat
+step 4 as part of the core setup, not an extra.
+
 ## 2. Ask what they want (one short round)
 
 Show every setting's current value (or its default) and let the user keep or
@@ -33,7 +39,9 @@ first-class; present them as a pair:
   turn so Claude runs `/genesis:close`), or `off`.
 - **Desktop notification** - `on`/`off` (default off). When on, the sensor also
   posts a macOS notification, useful when you are working in another app.
-- **Statusline** - whether to add the one-line readout (see step 4).
+- **Statusline** - required data feed (see step 4). Default to installing it;
+  only skip if the user already runs a statusline they will not replace - and
+  warn them the sensor cannot fire without one.
 
 Keep it to one round: present all five with their current values, take the
 answers, done. Efficient is fine - silent is not. Even when the user only cares
@@ -71,16 +79,20 @@ Full variable reference:
 | `GENESIS_USAGE_THRESHOLD` | `90` | 5-hour usage %% that triggers. |
 | `GENESIS_USAGE_WEEK_THRESHOLD` | `85` | 7-day usage %% that triggers. |
 | `GENESIS_USAGE_GRACE_SECS` | `120` | Stay silent if the window resets within this many seconds. |
+| `GENESIS_USAGE_BRIDGE_MAX_AGE` | `900` | Ignore the statusline bridge file if older than this many seconds. |
 | `GENESIS_USAGE_NOTIFY` | `off` | `on` posts a macOS desktop notification when the sensor fires. |
 
 `enforce` only blocks inside a GENESIS project (one with `docs/registry/`);
 elsewhere it falls back to `advise`. `GENESIS_OFF=1` silences this and every
 GENESIS hook entirely.
 
-## 4. Optional: the statusline readout
+## 4. The statusline (required data feed)
 
-Only if the user wants the numbers always visible. One statusline can be active
-at a time, so this is opt-in and must never clobber an existing one.
+This is not cosmetic: the statusline writes the bridge file the Stop-hook sensor
+reads, so it is the sensor's only source of usage data. Install it unless the
+user explicitly keeps another statusline. One statusline can be active at a time,
+so never clobber an existing one without asking - if the user declines, tell them
+plainly the sensor will stay silent until a feed exists.
 
 1. Resolve this plugin's installed directory and the absolute path to
    `statusline/statusline.sh` (the `statusLine` setting does not expand

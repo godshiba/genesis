@@ -1,5 +1,30 @@
 # Changelog — genesis-usage
 
+## 1.1.0 — 2026-06-16
+
+Critical fix: the sensor never fired. It read `rate_limits` from the **Stop-hook
+stdin**, but Claude Code delivers `rate_limits` to the **statusline input only** —
+hook input has never contained it. Empirically confirmed against a live Stop
+payload (keys: `cwd`, `session_id`, `stop_hook_active`, `effort`, … — no
+`rate_limits`). So the sensor's data source was always empty and it stayed silent
+regardless of usage.
+
+Fixed:
+
+- **Statusline → Stop-hook bridge.** The statusline (which *does* receive
+  `rate_limits`) now writes the latest values to a per-session file in the temp
+  dir on each render; the Stop hook reads that file. The statusline is now a
+  **required data feed**, not an optional readout.
+- **Visible advice.** `advise` mode previously wrote to stderr then `exit 0` —
+  which Claude Code does not surface (exit 0 parses stdout JSON, ignores stderr).
+  It now emits `{"systemMessage": …}`; `enforce` emits `{"decision":"block", …}`
+  (exit 0) instead of relying on exit 2. Both are the documented Stop-hook output
+  contract.
+- New `GENESIS_USAGE_BRIDGE_MAX_AGE` (default 900s) ignores a stale bridge file.
+- Docs (README ×3, setup skill) corrected: statusline is required; the
+  hook-stdin claim removed. Test suite updated to feed data via the bridge and
+  assert the JSON output contract (49 scenarios, all green).
+
 ## 1.0.0 — 2026-06-13
 
 First stable release. The usage sensor is feature-complete and polished.

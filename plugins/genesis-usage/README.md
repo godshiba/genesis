@@ -146,6 +146,12 @@ The [`genesis`](../genesis) plugin's `/genesis:close` has an emergency mode that
 captures mid-task state before a cutoff. This sensor is what tells you (or
 Claude) to run it at the right moment. Useful on its own; better together.
 
+## Reporting a bug
+
+Found a problem with the sensor? [Open a bug
+report](https://github.com/godshiba/genesis/issues/new?template=bug_report.yml)
+(pick `genesis-usage`), or see [CONTRIBUTING.md](../../CONTRIBUTING.md).
+
 ## License
 
 MIT

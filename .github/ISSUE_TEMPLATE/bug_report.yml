@@ -1,0 +1,85 @@
+name: Bug report
+description: Something in GENESIS or the usage sensor behaves incorrectly
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please fill in as much as you can — it makes a fix much faster.
+        Redact any secrets (API keys, tokens) before pasting logs.
+
+  - type: dropdown
+    id: plugin
+    attributes:
+      label: Which plugin?
+      options:
+        - genesis
+        - genesis-usage
+        - Not sure / both
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: A clear description of the bug.
+      placeholder: When I ran /genesis:init, ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Exact commands / skills you ran, in order.
+      placeholder: |
+        1. /genesis:init
+        2. answered the interview
+        3. ...
+    validations:
+      required: true
+
+  - type: input
+    id: gate
+    attributes:
+      label: Gate or skill involved (if any)
+      placeholder: "e.g. G1 registration gate, /genesis:gate-check, statusline sensor"
+
+  - type: input
+    id: cc-version
+    attributes:
+      label: Claude Code version
+      description: Output of `claude --version`
+      placeholder: "e.g. 1.0.95"
+    validations:
+      required: true
+
+  - type: input
+    id: plugin-version
+    attributes:
+      label: Plugin version
+      description: From plugin.json (e.g. genesis 1.7.1)
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: OS / terminal
+      placeholder: "e.g. macOS 15.5, zsh"
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or output
+      description: Relevant error text or hook output. This is rendered as code, no need for backticks.
+      render: shell

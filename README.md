@@ -459,6 +459,17 @@ is the mechanism: it turns project experience into either a local `CLAUDE.md`
 edit or a PR-ready change against this repo. Plain markdown and shell — fork it
 and make it yours.
 
+## Reporting a bug
+
+Found something broken, or have an idea? Open an issue — both forms are
+pre-filled to ask for what a fix actually needs:
+
+- [Report a bug](https://github.com/godshiba/genesis/issues/new?template=bug_report.yml)
+- [Request a feature](https://github.com/godshiba/genesis/issues/new?template=feature_request.yml)
+
+Include your Claude Code version (`claude --version`), the plugin version, and
+the exact commands you ran. Redact any secrets before pasting logs.
+
 ## License
 
 MIT

@@ -2,7 +2,8 @@
 """GENESIS: the one script behind the hooks and the commands.
 
   load      SessionStart hook: the handoff, what happened since, the next task
-  commit    PreToolUse hook on `git commit`: what a script can see is missing
+  commit    PreToolUse hook on `git commit`: stops it once when a script can see something missing
+  committed PostToolUse hook on the same: what nobody could see before, and the documents that belong to the change
   stop      Stop hook: tells the user that a session left no handoff
   check     the same checks for /genesis:gate-check
   status    one screen for /genesis:status
@@ -20,17 +21,19 @@ import subprocess
 import sys
 import tempfile
 import time
+from fnmatch import fnmatch
 
 REG = "docs/registry"
 LOG = REG + "/SESSION_LOG.md"
 PLUGIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RULES = ".claude/rules/genesis.md"
-READABLE = 30000  # characters: more than this nobody reads in one go
+READABLE = 40000  # characters: more than this nobody reads in one go. Pruned after half a year: 28000
 
 PROSE = (".md", ".mdx", ".txt", ".rst", ".json", ".lock", ".svg", ".csv")
 TODO = re.compile(r"(?:#|//|/\*|\*|<!--|--|;|%)[\s@\[(]*(?:TODO|FIXME|HACK|XXX)\b")
-SKIPPED = re.compile(
-    r"\b(?:it|test|describe|context|suite)\.(?:skip|only)\b|\bx(?:it|describe|test)\("
+SKIPPED = re.compile(  # without a condition: skip(isMobile, "why") is fine
+    r"\b(?:it|test|describe|context|suite)\.(?:only\b|skip(?:\.|\(\s*(?:[\"'`)]|true\b)))"
+    r"|\bx(?:it|describe|test)\("
     r"|@pytest\.mark\.skip\b|@unittest\.skip\b|^\s*t\.Skip\(|#\[ignore\]"
     r"|eslint-disable(?!.*--)|@ts-ignore|@ts-nocheck|#\s*noqa\b(?!:)|#\s*type:\s*ignore(?!\[)")
 QUALITY = re.compile(
@@ -158,16 +161,23 @@ def outdated(root):
     return ""
 
 
+def too_long(root):
+    big = []
+    for name in ("SESSION_LOG", "DECISIONS", "LANDMINES", "ISSUES", "ROADMAP", "FILES"):
+        size = len(read(root, "%s/%s.md" % (REG, name)))
+        if size > READABLE:
+            big.append("%s.md %d,000" % (name, size // 1000))
+    return "the memory is too long to be read (%s characters): /genesis:close phase prunes it" % (
+        ", ".join(big)) if big else ""
+
+
 def upkeep(root):
     """What makes the memory unreadable or untrue."""
     out = [outdated(root)] if outdated(root) else []
     if not out and not read(root, RULES) and not read(home_folder(), "rules/genesis.md"):
         out.append("the page of rules is missing: /genesis:init writes " + RULES)
-    for name in ("SESSION_LOG", "DECISIONS", "LANDMINES", "ISSUES", "ROADMAP", "FILES"):
-        size = len(read(root, "%s/%s.md" % (REG, name)))
-        if size > READABLE:
-            out.append("%s.md has %d,000 characters, too many to be read: /genesis:close phase prunes it"
-                       % (name, size // 1000))
+    if too_long(root):
+        out.append(too_long(root))
     dead = dead_paths(root)
     if dead:
         out.append("%d path(s) named in %s no longer exist: %s" % (
@@ -179,8 +189,8 @@ def upkeep(root):
 # ------------------------------------------------------ what a commit is missing
 
 def parse(diff):
-    """Added lines with their numbers, new files, files that are gone. A line that only moved is not added."""
-    added, new, gone, cut = [], [], [], set()
+    """Added lines with their numbers, new files, files that are gone, files whose text changed, lines that were cut."""
+    added, new, gone, touched, cut = [], [], [], [], set()
     path = old = None
     n, hunk = 0, False
     for line in diff.split("\n"):
@@ -203,14 +213,15 @@ def parse(diff):
             old = line.startswith("--- a/")
         elif line.startswith("+++ b/"):
             path = line[6:].rstrip("\t")
+            touched.append(path)
             if not old:
                 new.append(path)
-    return added, new, gone, cut
+    return added, new, gone, touched, cut
 
 
 def changes(root, spec, untracked=None):
-    added, new, gone, cut = parse(git(root, "diff", "-U0", "-M", "--relative", "--no-ext-diff", "--no-color",
-                                      "--src-prefix=a/", "--dst-prefix=b/", *spec))
+    added, new, gone, touched, cut = parse(git(root, "diff", "-U0", "-M", "--relative", "--no-ext-diff", "--no-color",
+                                               "--src-prefix=a/", "--dst-prefix=b/", *spec))
     if untracked is not None:
         for f in git(root, "ls-files", "-o", "--exclude-standard", "--", *(untracked or ["."])).split("\n")[:500]:
             path = os.path.join(root, f)
@@ -220,7 +231,7 @@ def changes(root, spec, untracked=None):
             text = read(root, f) if os.path.getsize(path) < 300000 else ""
             if "\0" not in text:
                 added += [(f, i, l) for i, l in enumerate(text.split("\n"), 1)]
-    return [a for a in added if a[2].strip() not in cut], new, gone
+    return [a for a in added if a[2].strip() not in cut], new, gone, touched  # what only moved is not new
 
 
 def names_in(text):
@@ -232,9 +243,30 @@ def names_in(text):
     return {re.sub(r"^(\.{1,2}/)+", "", w) for w in words}
 
 
-def findings(root, change, agent=False):
-    """(gate, text) for everything a script can be sure about."""
-    added, new, gone = change
+def look_also(root, change):
+    """Rows of "Changed | Look at" in CLAUDE.md: the left side is in this change, the right side is not.
+    Whether the text is still true is judgement, so this is a reminder and never stops a commit."""
+    changed = set(sum(change[1:], [])) - {LOG}
+
+    def hit(path):
+        path = re.sub(r"^\./", "", path).rstrip("/")
+        return any(f == path or f.startswith(path + "/") or fnmatch(f, path) for f in changed)
+
+    out = []
+    for table in re.findall(r"(?mi)^\| *changed *\|.*\n((?:\|.*\n?)+)", read(root, "CLAUDE.md")):
+        for row in table.split("\n"):
+            left, _, right = row.strip("| ").partition("|")
+            named = [p for p in sum(re.findall(r"`([^`]+)`|\]\(([^)\s#]+)", right), ())
+                     if p and os.path.exists(os.path.join(root, p))]
+            if any(map(hit, re.findall(r"`([^`]+)`", left))) and not (named and all(map(hit, named))):
+                out.append(("G4", "CLAUDE.md says: when %s changes, look at %s. Correct it if it is no longer true"
+                            % (left.strip(), right.strip(" .")[:200])))
+    return out if gate("G4") != "off" else []
+
+
+def findings(root, change, base="HEAD", agent=False):
+    """(gate, text) for everything a script can be sure about. `base` is what the change is compared with."""
+    added, new, gone, _ = change
     out = []
     ids = [int(i) for i in re.findall(r"ISS-(\d+)", read(root, REG + "/ISSUES.md"))]
     for f, n, line in added:
@@ -274,7 +306,7 @@ def findings(root, change, agent=False):
                 break  # the folder or one above it has a row
             if any(p.startswith(part) for p in known):
                 continue
-            if not git(root, "ls-tree", "--name-only", "HEAD", "--", part):
+            if not git(root, "ls-tree", "--name-only", base, "--", part):
                 out.append(("G1", "%s is a new part with no row on the map in CLAUDE.md" % part))
             break  # new, or inside something that never had a row
     seen = set()
@@ -336,22 +368,27 @@ def load(d, root):
     if issues:
         high = [i.split("\n")[0].lstrip("# ") for i in issues if re.search(r"(?i)severity:?\W*high", i)]
         parts.append("Open issues: %d%s" % (len(issues), "; high: " + "; ".join(high[:3]) if high else ""))
-    if outdated(root):
-        parts.append("Tell the user once, in one line: " + outdated(root))
+    word = outdated(root) or too_long(root)
+    if word:
+        parts.append("Tell the user once, in one line: " + word)
     if parts:
         say("SessionStart", additionalContext="Where this project stands, from " + REG + "/. What the user "
             "asks for comes first; this is for when they continue earlier work.\n\n" + "\n\n".join(parts))
 
 
-def about_to_commit(command, cwd):
-    """(root, change) for the first `git commit` in a shell command, or None."""
-    here, adds, target = os.path.realpath(cwd), [], None
-    for part in re.split(r"&&|\|\||[;\n]", command.replace("\\\n", " ")):
+def commit_in(d, root):
+    """The first `git commit` of a shell command: its project, its folder, its words, the `git add`s before it."""
+    command, here, adds = (d.get("tool_input") or {}).get("command", ""), os.path.realpath(d.get("cwd") or root), []
+    if "commit" not in command:
+        return None
+    command = re.sub(r"<<-?\s*(['\"]?)(\w+)\1.*?\n\s*\2\b", "", command.replace("\\\n", " "), flags=re.S)
+    command = re.sub(r"\"(?:[^\"\\]|\\.)*\"|'[^']*'", lambda m: re.sub(r"[;&|\n]", " ", m.group()), command, flags=re.S)
+    for part in re.split(r"&&|\|\||[;\n]", command):  # none of these is inside a message any more
         part = part.lstrip(" (")
         try:
             words = shlex.split(part)
         except ValueError:
-            words = re.split("[\"']", part)[0].split()  # a message that goes on: its words are not options
+            words = re.split("[\"']", part)[0].split()  # a quote without its other half
         while words and re.match(r"\w+=", words[0]):
             words.pop(0)
         if words[:1] == ["cd"] and len(words) > 1:
@@ -366,23 +403,22 @@ def about_to_commit(command, cwd):
         if words[1:2] == ["add"]:
             adds.append((place, words[2:]))
         elif words[1:2] == ["commit"]:
-            target = (find_root(place), place, words[2:])
-            break
-    if not target or not target[0]:
-        return None
-    root, place, rest = target
-    if git(root, "rev-parse", "--show-toplevel") != git(place, "rev-parse", "--show-toplevel"):
-        return None  # a submodule, or a worktree without a memory of its own
-    if git(root, "rev-parse", "-q", "--verify", "MERGE_HEAD"):
-        return None  # these lines were written, and checked, elsewhere
+            root = find_root(place)
+            if root and git(root, "rev-parse", "--show-toplevel") == git(place, "rev-parse", "--show-toplevel"):
+                return root, place, words[2:], adds
+            return None  # another project, a submodule, or a worktree without a memory of its own
+    return None
 
+
+def about_to_commit(root, place, rest, adds):
+    """What will be in it, as far as anybody can see before the command has run."""
     def inside(folder, paths):
         return [os.path.relpath(os.path.join(folder, p), root) for p in paths]
 
     if "--" in rest:  # only these files, staged or not
-        return root, changes(root, ["HEAD", "--", *inside(place, rest[rest.index("--") + 1:])])
+        return changes(root, ["HEAD", "--", *inside(place, rest[rest.index("--") + 1:])])
     if any(re.match(r"-[^\W_mFcCtSu]*a|--all$", w) for w in rest):
-        return root, changes(root, ["HEAD"])
+        return changes(root, ["HEAD"])
     found = [changes(root, ["--cached"])]
     for folder, words in adds:
         paths = inside(folder, [w for w in words if not w.startswith("-")])
@@ -392,32 +428,59 @@ def about_to_commit(command, cwd):
             found.append(changes(root, ["HEAD"]))
         else:
             found.append(changes(root, ["HEAD"], []))
-    return root, tuple(sum(x, []) for x in zip(*found))
+    return tuple(sum(x, []) for x in zip(*found))
+
+
+def untold(d, found):
+    """What this session has not heard yet. From now on it has: whatever was right as it is stays right."""
+    seen = set(state(d).get("seen", []))
+    keys = {f: hashlib.sha1(re.sub(r":[\d,]+|ISS-\d+", "", "".join(f)).encode()).hexdigest()[:12] for f in found}
+    state(d, seen=sorted(seen | set(keys.values())))
+    return [f for f in found if keys[f] not in seen]
+
+
+def moves(root):
+    """How often HEAD has moved: the length of git's own log of it."""
+    return int(git(root, "rev-list", "-g", "--count", "HEAD") or 0)
 
 
 def commit(d, root):
-    command = (d.get("tool_input") or {}).get("command", "")
-    ready = about_to_commit(command, d.get("cwd") or root) if "commit" in command else None
-    head = ready and git(ready[0], "rev-parse", "HEAD")
-    if not head:
+    target = commit_in(d, root)
+    root = target and target[0]
+    head = root and git(root, "rev-parse", "HEAD")
+    if not head or git(root, "rev-parse", "-q", "--verify", "MERGE_HEAD"):
+        return  # the lines of a merge were written, and checked, elsewhere
+    state(d, before={**state(d).get("before", {}), str(d.get("tool_use_id")): [root, head, moves(root)]})
+    if gate("G2") == "off":
         return
-    root, change = ready
-    found = findings(root, change, agent=bool(d.get("agent_id"))) if gate("G2") != "off" else []
-    now = state(d)
-    seen = set(now.get("seen", []))
-    keys = {f: hashlib.sha1(re.sub(r":[\d,]+|ISS-\d+", "", "".join(f)).encode()).hexdigest()[:12] for f in found}
-    fresh = [f for f in found if keys[f] not in seen]  # whatever was right as it is stays right
-    stopped = any(gate(g) != "warn" for g, _ in fresh)
-    if not stopped:  # counted for stop(); an attempt that failed starts from the same HEAD again
-        now["commits"] = dict(now.get("commits", {}), **{head + " " + root: time.time()})
-    state(d, seen=sorted(seen | set(keys.values())), commits=now.get("commits", {}))
-    if stopped:
+    found = findings(root, about_to_commit(*target), agent=bool(d.get("agent_id")))
+    found = untold(d, [f for f in found if gate(f[0]) != "warn"])
+    if found:
         say("PreToolUse", permissionDecision="deny", permissionDecisionReason=(
-            "GENESIS stopped this commit once, before it was made:\n" + bullets(fresh) +
+            "GENESIS stopped this commit once, before it was made:\n" + bullets(found) +
             "\nFix what is wrong and commit. If all of it is right as it is, run the same commit "
             "again and it goes through."))
-    elif fresh:
-        say("PreToolUse", additionalContext="GENESIS noticed in this commit:\n" + bullets(fresh))
+
+
+def committed(d, root):
+    """One commit in four is made by a command that changes files first: commit() came too early to see that."""
+    now = state(d)
+    before = now.get("before", {})
+    root, head, moved = before.pop(str(d.get("tool_use_id")), ("", "", 0))
+    moved = root and moves(root) - moved
+    since = git(root, "log", "-g", "-%d" % moved, "--format=%H %gs").split("\n") if moved else []  # the newest first
+    made = [line.split()[0] for line in since if re.match(r"\w+ commit\b(?! \(merge)", line)]
+    if not made:
+        return
+    state(d, before=before, commits={**now.get("commits", {}), **dict.fromkeys(made, time.time())})
+    if gate("G2") == "off":
+        return
+    base = head if len(made) == len(since) else made[0] + "~1"  # it also merged or changed the branch
+    change = changes(root, [base, made[0]])
+    found = untold(d, findings(root, change, base, bool(d.get("agent_id"))) + look_also(root, change))
+    if found:
+        say("PostToolUse", additionalContext="GENESIS looked at the commit that was just made:\n" + bullets(found) +
+            "\nWhat is wrong goes into the next commit, what is right stays as it is.")
 
 
 def stop(d, root):
@@ -448,10 +511,9 @@ def check(root, full):
             if fork and fork != git(root, "rev-parse", "HEAD"):
                 base = fork
                 break
-    added, new, gone = changes(root, [base], [])
-    found = findings(root, (added, new, gone))
-    files = {f for f, _, _ in added} | set(new) | set(gone)
-    print("%d changed file(s) against %s" % (len(files), base[:8]))
+    change = changes(root, [base], [])
+    found = findings(root, change, base) + look_also(root, change)
+    print("%d changed file(s) against %s" % (len(set(sum(change[1:], []))), base[:8]))
     print(bullets(found, 20) if found else "- nothing missing that a script can see")
     if re.search(r"\{\{[A-Z]", read(root, "CLAUDE.md")):
         print("- CLAUDE.md still has an unfilled {{SLOT}}")
@@ -515,7 +577,7 @@ def main():
         d = json.load(sys.stdin)
         root = find_root(d.get("cwd"), os.environ.get("CLAUDE_PROJECT_DIR"))
         if root:
-            {"load": load, "commit": commit, "stop": stop}[what](d, root)
+            {"load": load, "commit": commit, "committed": committed, "stop": stop}[what](d, root)
     except Exception:  # a hook must never get in the way of the work
         if os.environ.get("GENESIS_DEBUG"):
             raise

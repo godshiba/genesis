@@ -143,6 +143,18 @@ Fix what is wrong and commit. If all of it is right as it is, run the same commi
 again and it goes through.
 ```
 
+What only might be wrong stops nothing and comes right after the commit. In another
+trial a tea shop had lowered its discount, and the page for the staff still said 10 %:
+
+```text
+GENESIS looked at the commit that was just made:
+- CLAUDE.md says: when `src/price.js` changes, look at `docs/pricing.md`. Correct
+  it if it is no longer true
+What is wrong goes into the next commit, what is right stays as it is.
+```
+
+Claude corrected the page in a second commit.
+
 ---
 
 ## 5. `/genesis:status`

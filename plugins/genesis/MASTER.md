@@ -36,8 +36,8 @@ second.
 |---|---|---|
 | `CLAUDE.md` | what is special about this project: commands, a map, its own rules | Every session and most agents load it, so it stays at about 60 lines. It is yours: GENESIS writes it once |
 | `.claude/rules/genesis.md` | how to work, the same in every project | Loaded just as often. It belongs to the plugin, so an update replaces this file and never touches yours |
-| `docs/registry/` | the memory | Read when it is needed. The start of a session gets only the top of it |
-| three hooks | what has to happen without anybody thinking of it | They run by themselves, so they must be right |
+| `docs/registry/` | the memory | Read when it is needed. The start of a session gets only the top of it, and a word when a file has grown too long to be read |
+| four hooks | what has to happen without anybody thinking of it | They run by themselves, so they must be right |
 | the commands | work that has steps | They cost nothing until somebody calls them |
 | one agent, the critic | eyes that did not watch the work being made | It starts without the author's opinion |
 
@@ -80,7 +80,7 @@ They say when work is done. A small edit is done when somebody has looked at it.
 | **G1 Map** | a new part of the project has a row on the map | the commit hook |
 | **G2 Checked** | the tests that cover the change pass, a changed screen was looked at, nothing was switched off to get there | Claude; the hook sees a skipped test and a disabled rule |
 | **G3 Issues** | what stays undone is an entry, not a TODO | the commit hook |
-| **G4 Documents** | none of them says something untrue | the hook sees the name of a file that is gone; the rest is judgement |
+| **G4 Documents** | none of them says something untrue | the hook sees the name of a file that is gone, and reminds of the other side of "When this changes, look at that"; the rest is judgement |
 | **G5 Landmines** | what cost time is written down, in a comment at that place if there is one | judgement |
 | **G6 Decisions** | a choice is written down with what lost and why | judgement |
 | **G7 Handoff** | the next step stands on top of the log | the end of the session |
@@ -105,9 +105,13 @@ questions:
    to the user.
 3. **Does it speak once?** A commit is stopped one time. If what it found is
    right as it is, the same commit goes through, and the next ones are not asked
-   about it again.
+   about it again. What only might be wrong, such as a document that belongs to the
+   changed code, is a reminder and stops nothing.
 
-Three were left: the start of a session, a commit, the end of the work. All of
+Three moments were left: the start of a session, a commit, the end of the work. A
+commit gets two looks. Before it is made it can still be stopped. After it everything
+in it can be seen: of 2,395 commits Claude had made for one developer, 601 came from a
+command that changed files first, and the first look is too early for those. All of
 them are silent outside a project with `docs/registry/`, without Python, and on
 any error of their own.
 

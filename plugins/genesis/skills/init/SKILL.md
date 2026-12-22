@@ -46,7 +46,7 @@ When money, sign-in or people's data are involved, load `genesis:deep` first.
 
 ## 3. Write
 
-- **CLAUDE.md** from the template. A line stays only if it saves the next session a search or a mistake. Run each command once before you write it down. Leave out a section that has nothing to say.
+- **CLAUDE.md** from the template. A line stays only if it saves the next session a search or a mistake. Run each command once before you write it down. In the last table, what changes is a path in backticks: the check of a commit reads it and reminds of the other side. Leave out a section that has nothing to say.
 - **The rules**, exactly as they are: `mkdir -p .claude/rules && cp "${CLAUDE_PLUGIN_ROOT}/templates/rules/genesis.md" .claude/rules/genesis.md`. Claude Code asks the user before anything is written into `.claude/`. If that is refused or nobody can answer, do the rest and give them this line. Skip it if they are installed for all projects (the last line of this page says so) and nobody else works on this one.
 - **The roadmap**: the first phase in tasks, the later ones in one line each.
 - **What came up on the way**: choices go to `DECISIONS.md`, open questions to `ISSUES.md`, in the form the rules give. No empty files.
@@ -62,7 +62,7 @@ Then tell them in at most ten lines: what you wrote, what you decided for them, 
 
 1. Everything has to be committed first, so that whatever goes stays in git.
 2. Show how large each file is and what will go from it by the steps below, and ask once. From about 100,000 characters on, say what it takes: 650,000 took four agents, six and a half minutes and $10.
-3. `CLAUDE.md`: take out the general sections (Conduct, Registries, The Seven Gates, Context Economy, Delegation and Session Limits). The rules file replaces them. Keep every line about this project.
+3. `CLAUDE.md`: take out the general sections (Conduct, Registries, The Seven Gates, Context Economy, Delegation and Session Limits). The rules file replaces them. Keep every line about this project. In the table of documents write what changes as paths in backticks, "`src/db/`" instead of "the schema": the check of a commit reads it.
 4. The registries, in the form the rules give: the five newest handoffs; decisions still in force, each as what, why and what lost; traps that still exist; open issues only, without the ones the code has already fixed. A trap or a choice that a comment or a test in the code already tells goes, too. `FILES.md` becomes the map in `CLAUDE.md`, one row for each part of the project, and goes.
 5. If a file has more than 30,000 characters, give each file to an agent of its own. It returns the new text and a list of what it left out.
 6. Delete `docs/registry/.session-snapshot.md`. `GENESIS_PRECOMPACT` and `GENESIS_GITHUB` in the settings no longer do anything.

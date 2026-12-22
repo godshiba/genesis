@@ -210,6 +210,45 @@ In every session of your project GENESIS adds about 2,700 tokens to the context.
 
 ---
 
+## Questions people ask
+
+**How do code and documents stay together?** There are fewer documents to begin with:
+the reason for a piece of code is a comment next to it. When a file goes or gets
+another name, the commit is stopped once and shows the lines that still use the old
+one. What describes your code stands in a table in `CLAUDE.md`, "when this changes,
+look at that". When a commit changes one side only, Claude is reminded of the other.
+Whether the text is still true remains a matter of judgement.
+
+**What about branches?** The memory is plain files in git. Every branch has a handoff
+of its own, and a session starts from the one it is on. Agents on parallel branches
+only read. If two sessions have written on two branches, the second merge has a
+conflict in the log, and a rule settles it: both handoffs stay, the newer one on top.
+Before an unmerged branch is deleted, what it taught is carried over.
+
+**And big features?** The roadmap holds the date, the smallest version worth showing
+and phases with a "done when". `/genesis:brief` cuts the work: the base first, then
+independent parts side by side, then one session joins them and checks the whole.
+Every session leaves its next step in eight lines. In our trial that took twice the
+time and money of Claude Code alone, and found a mistake with a customer's money.
+
+**Does the memory stay short?** Every entry has a size and a reason to go. A session
+gets only the top of it, so the start does not become more expensive with the years.
+When a file has grown too long to be read, you are told at the next start, and
+`/genesis:close phase` prunes it. One project went from 650,000 characters to 84,000
+and lost no answer we asked for.
+
+**Where does it end?**
+
+- On a small project it costs more than it gives back. On a long one it is neither
+  faster nor cheaper.
+- The rules are instructions. Claude can miss one. Say so, and it usually recovers.
+- The hooks see what Claude commits. Your own commits in a terminal go unchecked;
+  `/genesis:gate-check full` looks at the whole branch.
+- Every number here comes from a single run, and nobody has worked with version 2 for
+  half a year yet.
+
+---
+
 ## Settings
 
 Everything is on. `/genesis:config` changes it, for one project or for all:
@@ -217,7 +256,7 @@ Everything is on. `/genesis:config` changes it, for one project or for all:
 | Variable | Values | What it does |
 |---|---|---|
 | `GENESIS_RESUME` | `on`, `off` | What a session is given at its start |
-| `GENESIS_G2` | `on`, `off` | The check before a commit, as a whole |
+| `GENESIS_G2` | `on`, `off` | The check of a commit, as a whole |
 | `GENESIS_G1`, `GENESIS_G3`, `GENESIS_G4`, `GENESIS_G2_CONFIG` | `on`, `warn`, `off` | Its parts: map, TODO, documents, weakened tests |
 | `GENESIS_G7` | `on`, `block`, `off` | Three commits in one session without a handoff: tells you once, or makes Claude write it |
 | `GENESIS_OFF` | `1` | All hooks off |
@@ -254,8 +293,6 @@ you over by itself; `/genesis:init global` replaces its page of rules.
 - **Outside your projects the hooks are silent.** They look for `docs/registry/`.
   Claude still sees the names of the commands there, about 760 tokens. No network
   calls, no telemetry.
-- **The rules are instructions.** Claude can miss one. Say so, and it usually
-  recovers.
 - **Updates come when you ask:** `/plugin marketplace update godshiba`. To get them
   by themselves, open `/plugin`, Marketplaces, and turn on auto-update.
 - **To remove it:** `/genesis:init remove`, then uninstall the plugin. Your

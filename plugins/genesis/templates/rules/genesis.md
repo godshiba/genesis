@@ -51,8 +51,10 @@ A trap or a choice that has a place in the code gets a comment there: nobody can
 | `ISSUES.md` | `### ISS-012 - title`, severity (high, medium, deferred), where, what to look at first. Four lines at most | the commit that fixes it |
 | `ROADMAP.md` | the date, the phases with "done when" and their tasks, the "later" list | its phase is closed |
 
+In a merge both handoffs stay, the newer one on top, and a second issue with the same number gets the next free one. Before a branch goes unmerged, carry over what it taught.
+
 ## Done
-A small edit is done when you have looked at it. Anything bigger is done when all of this is true; a hook checks before each commit what a script can check.
+A small edit is done when you have looked at it. Anything bigger is done when all of this is true; a hook checks at each commit what a script can check.
 - **G1 Map:** a new part of the project has a row on the map in CLAUDE.md.
 - **G2 Checked:** the checks above pass, and no test was skipped and no rule switched off to get there.
 - **G3 Issues:** what stays undone is in `ISSUES.md`, not in a TODO.

@@ -68,8 +68,25 @@ were ten groups of them, from the folder problem above, still in the status line
 a reminder about commits a colleague had made. They are fixed and have tests. A
 critic then installed it from scratch and found that setup could not open its own
 templates without asking for permission; our trials had allowed everything. That is
-fixed, too. What still slips through a commit unseen: `git commit file -m x` without
-`--`, a `git mv` in the same command as the commit, and names with spaces.
+fixed, too.
+
+**Then it got the questions people ask:** what about code and documents, branches, big
+features, and where does it end? Trying the answers in real sessions, and on the last
+160 commits of the web project above, found five more gaps:
+
+| What happened | Now |
+|---|---|
+| Claude changed a price, ran the test and committed, all in one command. The hook looked before the command ran and saw nothing. Of 2,395 commits Claude had made for this developer, 601 changed files that way | a second look right after the commit |
+| A test skipped on a condition, `test.skip(isMobile, "why")`, counted as switched off. 24 of the 160 commits would have been stopped for nothing | only a skip without a condition counts |
+| Nobody was told that a document repeats the price | a reminder, taken from the table in `CLAUDE.md`. In that project three of its four rows named a topic instead of a path, so setup writes paths now |
+| Two branches had each left a handoff and collided | a rule for merges |
+| A memory grown too long was mentioned only by commands that hardly anybody types | the start of a session says it |
+
+When the first session was repeated, Claude got the reminder and corrected the
+document in a second commit.
+
+**What still slips through a commit unseen:** a name with spaces in a document, and a
+text that became untrue while no row of the table points to it.
 
 **Half of the commands were never typed.** In about 2,000 messages: `init` once,
 `close` nine times, `status` once, `config` three times; the commands for

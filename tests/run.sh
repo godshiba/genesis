@@ -1,8 +1,8 @@
 #!/bin/bash
-# All tests, the five groups side by side: bash tests/run.sh
+# All tests, the six groups side by side: bash tests/run.sh
 cd "$(dirname "$0")/.." || exit 1
 out=$(mktemp -d); trap 'rm -rf "$out"' EXIT; bad=0
-for group in Load Commit Stop Commands Usage; do
+for group in Load Commit WhatIsInIt Stop Commands Usage; do
   python3 tests/test_hooks.py "$group" > "$out/$group" 2>&1 & pids+=("$!:$group")
 done
 for p in "${pids[@]}"; do

@@ -24,6 +24,7 @@ FIELDS = {  # hooks reference, "Decision control"
     "PostToolUse": {"additionalContext"},
     "Stop": set(),
 }
+WHO = {"GIT_%s_%s" % (who, what): "t@example.com" for who in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")}
 
 
 class Project(unittest.TestCase):
@@ -79,6 +80,23 @@ class Project(unittest.TestCase):
             self.assertLess(len(text), 10000)
         return out
 
+    def made(self, command="git add -A && git commit -qm x", ends_in="", **kw):
+        """Claude runs a command that commits: the hook before it, the command itself, the hook after it."""
+        call = dict(tool_name="Bash", tool_input={"command": command}, tool_use_id="toolu_1", **kw)
+        self.assertEqual(self.answer(GENESIS, "PreToolUse", ["commit"], **call), {})
+        subprocess.run(["bash", "-c", command], cwd=self.root, env=dict(os.environ, **WHO), capture_output=True)
+        return self.answer(GENESIS, "PostToolUse", ["committed"], cwd=os.path.join(self.root, ends_in),
+                           **call).get("additionalContext", "")
+
+    def run_commit(self, command="git add -A && git commit -m x", **kw):
+        return self.answer(GENESIS, "PreToolUse", ["commit"], tool_name="Bash",
+                           tool_input={"command": command}, **kw)
+
+    def stopped(self, needle, **kw):
+        out = self.run_commit(**kw)
+        self.assertEqual(out.get("permissionDecision"), "deny", out)
+        self.assertIn(needle, out["permissionDecisionReason"])
+
 
 class Load(Project):
     def load(self, **kw):
@@ -127,6 +145,10 @@ class Load(Project):
         self.write("CLAUDE.md", "## The Seven Gates\n")
         self.assertIn("/genesis:init", self.load())
 
+    def test_tells_when_the_memory_has_grown_too_long(self):
+        self.write("docs/registry/LANDMINES.md", "**A trap.** Why.\n\n" * 2300)
+        self.assertIn("LANDMINES.md 41,000 characters): /genesis:close phase", self.load())
+
     def test_silent_elsewhere_and_when_switched_off(self):
         self.assertEqual(self.load(cwd=self.tmp), "")
         self.assertEqual(self.load(env={"GENESIS_OFF": "1"}), "")
@@ -134,15 +156,6 @@ class Load(Project):
 
 
 class Commit(Project):
-    def run_commit(self, command="git add -A && git commit -m x", **kw):
-        return self.answer(GENESIS, "PreToolUse", ["commit"], tool_name="Bash",
-                           tool_input={"command": command}, **kw)
-
-    def stopped(self, needle, **kw):
-        out = self.run_commit(**kw)
-        self.assertEqual(out.get("permissionDecision"), "deny", out)
-        self.assertIn(needle, out["permissionDecisionReason"])
-
     def test_a_new_todo_stops_the_commit_once(self):
         self.write("src/cart/b.ts", "let a;\n// TODO: handle zero\n")
         self.stopped("src/cart/b.ts:2 leaves a TODO")
@@ -196,7 +209,11 @@ class Commit(Project):
         self.write("src/cart/test_a.py", "@pytest.mark.skipif(sys.platform == 'win32', reason='posix')\n")
         self.write("src/cart/a_test.go", "\tif testing.Short() { t.Skip(\"slow\") }\n")
         self.write("src/cart/board.ts", "// moves a card from TODO to DONE\n")
+        self.write("tests/a.spec.ts", "test.skip(({ isMobile }) => isMobile, 'the desktop only');\ntest.skip(\n")
         self.assertEqual(self.run_commit(), {})
+        self.write("tests/a.spec.ts", "test.skip();\ntest.skip(true, 'x');\nit.skip.each([1])('x', f);\nit.only('x', f);\n")
+        for n in range(1, 5):
+            self.stopped("a.spec.ts:%d switches off" % n, session_id="s%d" % n)
 
     def test_a_first_test_config_is_not_a_weaker_one(self):
         self.write("vitest.config.ts", "export default { test: { exclude: ['e2e'] } };\n")
@@ -236,6 +253,52 @@ class Commit(Project):
         self.git("mv", "src/cart/a.ts", "src/cart/a.tsx")
         self.assertEqual(self.run_commit(), {})
 
+    def test_reminds_once_of_the_document_that_belongs_to_a_change(self):
+        self.write("CLAUDE.md", "| Changed | Look at |\n|---|---|\n| `src/cart/` | `docs/cart.md` |\n"
+                   "| `a.md`, `src/*.css` | the colours on the poster |\n| `docs/cart.md` | [the site](a.md) |\n")
+        self.write("docs/cart.md", "Two lines.\n")
+        self.write("src/cart/a.ts", "one\ntwo\n")
+        self.write("src/x.css", "a\n")
+        self.write("a.md", "a\n")
+        self.commit("table")
+        self.write("src/cart/a.ts", "one\n")  # only takes a line away
+        text = self.made()  # which also says that nothing stopped it
+        self.assertIn("when `src/cart/` changes, look at `docs/cart.md`. Correct it", text)
+        self.assertNotIn("poster", text)
+        self.write("src/cart/a.ts", "1\n")
+        self.assertEqual(self.made(), "")
+        self.write("src/cart/a.ts", "2\n")
+        self.assertEqual(self.made(session_id="s2", env={"GENESIS_G4": "off"}), "")
+        for path in ("src/cart/a.ts", "docs/cart.md", "a.md"):
+            self.write(path, "3\n")
+        text = self.made(session_id="s3")
+        self.assertIn("when `a.md`, `src/*.css` changes, look at the colours on the poster.", text)
+        self.assertNotIn("cart", text)
+
+    def test_a_change_made_by_the_command_that_commits_it(self):
+        command = ("mkdir src/pay && echo '// TODO: x' > src/pay/a.ts && git mv src/cart/a.ts src/cart/z.ts && "
+                   "echo 'see src/cart/a.ts' > README.md && git add -A && git commit -qm x")
+        text = self.made(command)
+        for part in ("src/pay/a.ts:1 leaves a TODO", "src/pay/ is a new part", "README.md:1 still names src/cart/a.ts"):
+            self.assertIn(part, text)
+
+    def test_a_command_that_makes_several_commits_in_a_subfolder(self):
+        self.write("CLAUDE.md", "| Changed | Look at |\n|---|---|\n| `src/cart/` | `README.md` |\n")
+        self.write("README.md", "a\n")
+        self.commit("table")
+        text = self.made("cd src && echo '// TODO: x' > cart/a.ts && git commit -qam code && "
+                         "echo b > ../README.md && git commit -qam docs", ends_in="src")
+        self.assertIn("src/cart/a.ts:1 leaves a TODO", text)
+        self.assertNotIn("README", text)  # both sides of the table have changed
+        text = self.made("git switch -qc topic && echo '// TODO: y' > src/cart/b.ts && git add -A && "
+                         "git commit -qm y && git switch -q main && git merge -q --no-ff -m m topic")
+        self.assertIn("src/cart/b.ts:1", text)
+
+    def test_what_stopped_a_commit_is_not_told_again_after_it(self):
+        self.write("src/cart/b.ts", "// TODO: x\n")
+        self.stopped("b.ts:1", command="git add -A && git commit -qm x")
+        self.assertEqual(self.made(), "")
+
     def test_a_new_part_is_not_on_the_map_but_a_new_file_in_a_known_one_is(self):
         self.write("src/cart/deep/x.ts", "1\n")
         self.assertEqual(self.run_commit(), {})
@@ -248,6 +311,8 @@ class Commit(Project):
         self.write("prisma/migrations/2/up.sql", "1\n")
         self.assertEqual(self.run_commit(), {})
 
+
+class WhatIsInIt(Project):
     def test_looks_only_at_what_goes_into_the_commit(self):
         self.write("src/cart/b.ts", "// TODO: not yet\n")
         self.write("src/cart/c.ts", "let c;\n")
@@ -280,7 +345,8 @@ class Commit(Project):
         self.commit("theirs")
         self.git("merge", "-q", "topic", code=1)  # a conflict
         self.write("src/cart/a.ts", "// TODO: theirs, merged\n")
-        self.assertEqual(self.run_commit(command="git add src/cart/a.ts && git commit --no-edit"), {})
+        self.assertEqual(self.made("git add src/cart/a.ts && git commit --no-edit"), "")
+        self.assertEqual(self.git("log", "-1", "--format=%p").count(" "), 1)
 
     def test_the_git_settings_of_the_user(self):
         self.write("src/cart/a.ts", "// TODO: x\n")
@@ -299,6 +365,15 @@ class Commit(Project):
     def test_a_message_of_several_lines(self):
         self.write("src/cart/b.ts", "// TODO: x\n")
         self.stopped("b.ts:1", command="git add src && git commit -m \"$(cat <<'EOF'\nfeat: it's here\n\ncd down\nEOF\n)\"")
+
+    def test_a_file_named_after_a_message_of_several_lines(self):
+        self.write("src/cart/a.ts", "// TODO: x\n")
+        for n, message in enumerate((
+                '"feat: 5 % off; it\'s less\n\nCo-Authored-By: C <n@example.com>"',
+                "'one && two\n\n-a'",
+                '"$(cat <<\'EOF\'\nfeat: say "a; b"\n\nit\'s here\nEOF\n)"')):
+            self.stopped("a.ts:1", session_id="m%d" % n,
+                         command="git commit -m %s -- src/cart/a.ts; git status --short" % message)
 
     def test_the_words_of_a_message_are_not_options(self):
         self.write("src/cart/a.ts", "// TODO: not in this commit\n")
@@ -320,7 +395,7 @@ class Commit(Project):
 
     def test_warn_tells_without_stopping_and_off_is_silent(self):
         self.write("src/cart/b.ts", "// TODO: x\n")
-        self.assertIn("b.ts:1", self.run_commit(env={"GENESIS_G3": "warn"})["additionalContext"])
+        self.assertIn("b.ts:1", self.made(env={"GENESIS_G3": "warn"}))
         self.write("src/cart/b.ts", "// TODO: y\n")
         self.assertEqual(self.run_commit(env={"GENESIS_G3": "off"}), {})
         self.assertEqual(self.run_commit(env={"GENESIS_G2": "off"}), {})
@@ -341,9 +416,7 @@ class Stop(Project):
         for _ in range(n):
             self.count = getattr(self, "count", 0) + 1
             self.write("src/cart/%d.ts" % self.count, "1\n")
-            self.answer(GENESIS, "PreToolUse", ["commit"], tool_name="Bash",
-                        tool_input={"command": "git add -A && git commit -m work"}, **kw)
-            self.commit("work")
+            self.made(**kw)
 
     def stop(self, **kw):
         return self.answer(GENESIS, "Stop", ["stop"], **kw)
@@ -361,10 +434,10 @@ class Stop(Project):
             self.commit("not made here")
         self.assertEqual(self.stop(), {})
 
-    def test_a_commit_that_failed_is_not_counted_twice(self):
+    def test_a_commit_that_failed_is_not_counted(self):
         self.work(1)
         for _ in range(4):
-            self.answer(GENESIS, "PreToolUse", ["commit"], tool_name="Bash", tool_input={"command": "git commit -m x"})
+            self.assertEqual(self.made("git commit -m nothing-to-commit; true"), "")
         self.assertEqual(self.stop(), {})
 
     def test_silent_when_the_handoff_is_written(self):
@@ -400,9 +473,9 @@ class Commands(Project):
 
     def test_check_finds_slots_dead_paths_and_files_too_long_to_read(self):
         self.write("CLAUDE.md", "{{NAME}} `src/cart/` `src/gone/`\n")
-        self.write("docs/registry/DECISIONS.md", "x" * 40000)
+        self.write("docs/registry/DECISIONS.md", "x" * 50000)
         text = self.command("check")
-        for part in ("unfilled", "src/gone/", "DECISIONS.md has 40,000", "the page of rules is missing"):
+        for part in ("unfilled", "src/gone/", "DECISIONS.md 50,000", "the page of rules is missing"):
             self.assertIn(part, text)
         self.write(".claude/rules/genesis.md", "<!-- genesis 1.9 -->\n")
         self.assertIn("version 1.9", self.command("check"))
@@ -410,8 +483,10 @@ class Commands(Project):
     def test_check_full_looks_at_the_whole_branch(self):
         self.git("switch", "-qc", "topic")
         self.write("src/cart/b.ts", "// TODO: x\n")
+        self.write("src/pay/a.ts", "1\n")
         self.commit("topic")
-        self.assertIn("b.ts:1", self.command("check", "full"))
+        for part in ("b.ts:1", "src/pay/ is a new part"):
+            self.assertIn(part, self.command("check", "full"))
 
 
 class Usage(Project):

@@ -45,13 +45,19 @@ Added:
   before a limit.
 - `/genesis:init global` installs the rules for every project, `remove` takes them
   out.
-- `GENESIS_G4`: a document that names a file which is gone.
+- `GENESIS_G4`: a document that names a file which is gone. And a reminder, which
+  stops nothing, when a commit changes code but not the document that the table "When
+  this changes" in `CLAUDE.md` ties to it.
+- A word at the start of a session when a file of the memory has grown too long to be
+  read.
+- A rule for merges: both handoffs stay, the newer one on top.
 
 Changed:
 
-- **Three hooks instead of seven.** The start of a session, a commit, the end of the
-  work. A commit is stopped once with everything that is missing, and goes through
-  the second time. Nothing speaks after single edits any more.
+- **Four hooks instead of seven**, at three moments: the start of a session, a commit,
+  the end of the work. A commit is stopped once with everything that is missing, and
+  goes through the second time. What the same command changed just before the commit
+  is looked at right after it. Nothing speaks after single edits any more.
 - **Entries are short and get removed.** Every kind has a size and a reason to go;
   git keeps the rest. `FILES.md` became a map in `CLAUDE.md`, one row for each part
   of the project.

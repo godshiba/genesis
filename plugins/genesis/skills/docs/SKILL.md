@@ -12,7 +12,7 @@ Needs a git repository with everything committed, so that one revert undoes all 
 1. **Read**, as described under "How to read them". Up to five documents: do it yourself. More: start one read-only agent (`Plan`, or `Explore` set to very thorough), give it that section word for word, and wait for its plan.
 2. **Ask once.** Show the table: document, what happens to it, why. Then what becomes an entry in `docs/registry/`, and the drafts for what is missing. All, all except some, or nothing.
 3. **Do it**, in this order: the entries first, then `git mv` for every move so that history follows the file, then corrections, then new documents, then deletions. Only what is empty, a duplicate or fully absorbed is deleted.
-4. **Wire it.** Every document that has to stay true gets a row in `CLAUDE.md`, "When this changes, that must still be true".
+4. **Wire it.** Every document that has to stay true gets a row in `CLAUDE.md`, "When this changes, that must still be true": on the left the code it describes, as a path in backticks, on the right the document. The check of a commit reads that table.
 5. **One commit**, `docs: put the documentation in order`, and three lines to the user: how many documents before and after, what was corrected, how to undo it.
 
 A layout that works stays as it is. When a document and the code disagree and the code does not settle it, leave the document, say so in it, and make an entry in `ISSUES.md`.

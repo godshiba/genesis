@@ -34,6 +34,7 @@ GENESIS даёт проекту постоянную память, котора�
 - [Настройка и управление](#настройка-и-управление)
 - [На что влияет — и на что нет](#на-что-влияет--и-на-что-нет)
 - [Компаньон: genesis-usage](#компаньон-genesis-usage)
+- [Компаньон: genesis-pace](#компаньон-genesis-pace)
 - [Карта репозитория](#карта-репозитория) — навигация по исходникам
 - [Развитие GENESIS](#развитие-genesis) · [Лицензия](#лицензия)
 
@@ -127,6 +128,13 @@ GENESIS — это четыре рода вещей, работающих как
 
 ```text
 /plugin install genesis-usage@godshiba
+```
+
+И, тоже по желанию, правила о том, сколько работы заслуживает задача (см.
+[genesis-pace](#компаньон-genesis-pace)):
+
+```text
+/plugin install genesis-pace@godshiba
 ```
 
 ### 2 — Инициализировать проект
@@ -331,6 +339,9 @@ GENESIS — это четыре рода вещей, работающих как
 (назови проверку заранее — G2 как поведение). См.
 [`templates/CLAUDE.template.md`](./plugins/genesis/templates/CLAUDE.template.md).
 
+*Сколько* работы заслуживает задача — effort, агенты, тесты, ревью — отдельный
+вопрос, и для него есть своё дополнение: [genesis-pace](#компаньон-genesis-pace).
+
 ---
 
 ## Настройка и управление
@@ -423,11 +434,40 @@ Stop-хуке) и, когда вы приближаетесь к лимиту, �
 
 ---
 
+## Компаньон: genesis-pace
+
+Отдельный, необязательный плагин: одна страница рабочих правил, которые решают,
+**сколько работы заслуживает задача**. GENESIS говорит, что должно быть записано.
+Pace — какую часть задачи отдавать за раз, как делить большую задачу между
+агентами, какую модель и какой effort давать каждой части, что тестировать, кто
+смотрит на результат и когда она закончена. Его девиз: *тратьтесь там, где ошибка
+стоит дорого, останавливайтесь там, где разницы никто не заметит*.
+
+В основе правил — руководство Anthropic
+[Getting the most out of Opus 5.6](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/)
+и история 642 реальных запусков агентов; откуда взялось каждое правило и что
+выброшено — в его [ANALYSIS.md](./plugins/genesis-pace/ANALYSIS.md). Это не
+скидка: в коротких испытаниях запрос стоил в 1,6–4,1 раза дороже, чем с одним
+Claude Code, потому что результат смотрят и проверяют. Хуков в нём нет, а в
+проекте GENESIS гейты важнее его правил.
+
+```text
+/plugin install genesis-pace@godshiba
+```
+
+```text
+/genesis-pace:setup
+```
+
+Подробности — в [plugins/genesis-pace/README.ru.md](./plugins/genesis-pace/README.ru.md).
+
+---
+
 ## Карта репозитория
 
 ```text
 genesis/                            репозиторий маркетплейса
-├── .claude-plugin/marketplace.json два плагина: genesis, genesis-usage
+├── .claude-plugin/marketplace.json три плагина: genesis, genesis-usage, genesis-pace
 ├── README.md · README.zh-CN.md · README.ru.md
 ├── CHANGELOG.md · EXAMPLES.md · LICENSE
 ├── tests/run.sh                    тесты хуков (45 сценариев, гоняются в CI)
@@ -442,7 +482,9 @@ genesis/                            репозиторий маркетплей�
     │   ├── agents/                 gate-auditor, genesis-architect, doc-curator
     │   └── hooks/                  hooks.json + 7 скриптов (страж/возобновление/
     │                               снимок G7, подсказки G1/G3, напоминание G2 + страж конфигов)
-    └── genesis-usage/              компаньон-сенсор (+ статуслайн, скилл setup)
+    ├── genesis-usage/              компаньон-сенсор (+ статуслайн, скилл setup)
+    └── genesis-pace/               рабочие правила (+ setup, brief, deep, shot,
+                                    second-round, агент critic, ANALYSIS.md)
 ```
 
 Начните с [MASTER.md](./plugins/genesis/MASTER.md) ради *почему*,

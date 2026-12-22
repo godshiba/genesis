@@ -30,6 +30,8 @@ jobs:
         run: claude plugin validate ./plugins/genesis --strict
       - name: Validate plugin manifest (genesis-usage)
         run: claude plugin validate ./plugins/genesis-usage --strict
+      - name: Validate plugin manifest (genesis-pace)
+        run: claude plugin validate ./plugins/genesis-pace --strict
 
   structure:
     name: Frontmatter and JSON checks
@@ -43,7 +45,9 @@ jobs:
           bad = []
           skills = (glob.glob('plugins/genesis/skills/*/SKILL.md')
                     + glob.glob('plugins/genesis/agents/*.md')
-                    + glob.glob('plugins/genesis-usage/skills/*/SKILL.md'))
+                    + glob.glob('plugins/genesis-usage/skills/*/SKILL.md')
+                    + glob.glob('plugins/genesis-pace/skills/*/SKILL.md')
+                    + glob.glob('plugins/genesis-pace/agents/*.md'))
           for f in skills:
               t = open(f).read()
               if not t.startswith('---'):
@@ -56,6 +60,7 @@ jobs:
           json.load(open('plugins/genesis/.claude-plugin/plugin.json'))
           json.load(open('plugins/genesis-usage/hooks/hooks.json'))
           json.load(open('plugins/genesis-usage/.claude-plugin/plugin.json'))
+          json.load(open('plugins/genesis-pace/.claude-plugin/plugin.json'))
           json.load(open('.claude-plugin/marketplace.json'))
           if bad:
               print('\n'.join(bad)); sys.exit(1)

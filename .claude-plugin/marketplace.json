@@ -16,6 +16,12 @@
       "source": "./plugins/genesis-usage",
       "description": "A usage sensor, not a HUD: the statusline feeds Claude Code's subscriber rate_limits to a Stop-hook sensor that recommends or auto-triggers /genesis:close before a 5-hour or weekly cutoff strands your work.",
       "category": "workflow"
+    },
+    {
+      "name": "genesis-pace",
+      "source": "./plugins/genesis-pace",
+      "description": "One page of working rules that keep the work in proportion to the job: whole tasks, model and effort matched to the price of a mistake, agents with one result each, one fresh critic and then stop. Works with GENESIS or alone.",
+      "category": "workflow"
     }
   ]
 }

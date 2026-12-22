@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in GENESIS or the usage sensor behaves incorrectly
+description: Something in GENESIS or one of its companions behaves incorrectly
 title: "[bug]: "
 labels: ["bug"]
 body:
@@ -16,7 +16,8 @@ body:
       options:
         - genesis
         - genesis-usage
-        - Not sure / both
+        - genesis-pace
+        - Not sure / several
     validations:
       required: true
 

@@ -1,8 +1,9 @@
 # Contributing to GENESIS
 
-Thanks for helping improve GENESIS. There are two plugins in this repo —
-[`genesis`](./plugins/genesis) and [`genesis-usage`](./plugins/genesis-usage) —
-and both are plain markdown and shell, so anyone can read and fix them.
+Thanks for helping improve GENESIS. There are three plugins in this repo —
+[`genesis`](./plugins/genesis), [`genesis-usage`](./plugins/genesis-usage) and
+[`genesis-pace`](./plugins/genesis-pace) — all of them plain markdown and small
+scripts, so anyone can read and fix them.
 
 ## Reporting a bug or requesting a feature
 
@@ -13,7 +14,7 @@ Open an issue — both forms are pre-filled to ask for what a fix actually needs
 
 Please include:
 
-- **Which plugin** — `genesis` or `genesis-usage`.
+- **Which plugin** — `genesis`, `genesis-usage` or `genesis-pace`.
 - **Claude Code version** — output of `claude --version`.
 - **Plugin version** — from the relevant `plugin.json` (e.g. genesis 1.7.1).
 - **Exact steps** — the commands or skills you ran, in order.

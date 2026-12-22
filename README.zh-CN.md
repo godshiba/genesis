@@ -31,6 +31,7 @@ GENESIS 给项目一份比任何单个会话都长寿的永久记忆，用一组
 - [配置与控制](#配置与控制)
 - [它影响什么，不影响什么](#它影响什么不影响什么)
 - [配套：genesis-usage](#配套genesis-usage)
+- [配套：genesis-pace](#配套genesis-pace)
 - [仓库地图](#仓库地图) — 浏览源码
 - [演进 GENESIS](#演进-genesis) · [许可证](#许可证)
 
@@ -110,6 +111,13 @@ GENESIS 是四类东西，作为一个闭环协同运转：
 
 ```text
 /plugin install genesis-usage@godshiba
+```
+
+同样可选：一套规则，决定一个任务值得下多少功夫（见
+[genesis-pace](#配套genesis-pace)）：
+
+```text
+/plugin install genesis-pace@godshiba
 ```
 
 ### 2 — 初始化项目
@@ -289,6 +297,9 @@ Claude Code 事件上（配套再加一个）。门禁就是这样自我执行�
 **目标驱动步骤**（先说清验证检查——G2 作为行为）。见
 [`templates/CLAUDE.template.md`](./plugins/genesis/templates/CLAUDE.template.md)。
 
+一个任务值得下*多少*功夫——思考强度、代理、测试、评审——是另一个问题，由单独的
+插件来回答：[genesis-pace](#配套genesis-pace)。
+
 ---
 
 ## 配置与控制
@@ -372,11 +383,38 @@ env 模型。
 
 ---
 
+## 配套：genesis-pace
+
+一个独立、可选的插件：一页工作规则，决定**一个任务值得下多少功夫**。GENESIS
+管的是哪些必须记录。Pace 管的是一次交代多少、大任务怎么拆给多个代理、每一部分用
+哪个模型和多高的思考强度、哪些要测试、成果由谁来看，以及做到什么程度算完成。
+一句话概括：*错不起的地方舍得花，看不出的地方停得下*。
+
+这些规则的依据有两个：Anthropic 的实践指南
+[Getting the most out of Opus 5.6](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/)，
+以及 642 次真实代理运行的记录；每条规则的出处和被舍弃的内容，见它的
+[ANALYSIS.md](./plugins/genesis-pace/ANALYSIS.md)。它不是打折券：
+在简短的试验中，一个请求的花费是单用 Claude Code 时的 1.6 到 4.1 倍，
+因为成果会有人看、有人评审。它不含任何钩子；在 GENESIS 项目里，门禁优先于它的
+规则。
+
+```text
+/plugin install genesis-pace@godshiba
+```
+
+```text
+/genesis-pace:setup
+```
+
+详情见 [plugins/genesis-pace/README.zh-CN.md](./plugins/genesis-pace/README.zh-CN.md)。
+
+---
+
 ## 仓库地图
 
 ```text
 genesis/                            市场仓库
-├── .claude-plugin/marketplace.json 两个插件：genesis、genesis-usage
+├── .claude-plugin/marketplace.json 三个插件：genesis、genesis-usage、genesis-pace
 ├── README.md · README.zh-CN.md · README.ru.md
 ├── CHANGELOG.md · EXAMPLES.md · LICENSE
 ├── tests/run.sh                    钩子测试套件（45 个场景，在 CI 中运行）
@@ -391,7 +429,9 @@ genesis/                            市场仓库
     │   ├── agents/                 gate-auditor、genesis-architect、doc-curator
     │   └── hooks/                  hooks.json + 7 个脚本（G7 卫兵/恢复/快照，
     │                               G1/G3 提醒，G2 提交提醒 + 配置卫兵）
-    └── genesis-usage/              配套传感器（+ 状态栏、setup 技能）
+    ├── genesis-usage/              配套传感器（+ 状态栏、setup 技能）
+    └── genesis-pace/               工作规则（+ setup、brief、deep、shot、
+                                    second-round、critic 代理、ANALYSIS.md）
 ```
 
 先看 [MASTER.md](./plugins/genesis/MASTER.md) 了解*为什么*，看

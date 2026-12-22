@@ -34,6 +34,7 @@ Distilled from six real shipped projects (the evidence record is in
 - [Customize & control](#customize--control)
 - [What it affects — and what it doesn't](#what-it-affects--and-what-it-doesnt)
 - [Companion: genesis-usage](#companion-genesis-usage)
+- [Companion: genesis-pace](#companion-genesis-pace)
 - [Repo map](#repo-map) — navigate the source
 - [Evolving GENESIS](#evolving-genesis) · [License](#license)
 
@@ -128,6 +129,13 @@ Optionally add the companion usage sensor (see
 
 ```text
 /plugin install genesis-usage@godshiba
+```
+
+And, just as optional, the rules for how much work a task deserves (see
+[genesis-pace](#companion-genesis-pace)):
+
+```text
+/plugin install genesis-pace@godshiba
 ```
 
 ### 2 — Initialize a project
@@ -329,6 +337,9 @@ assumption that shaped the approach is a G6 decision), **simplicity first**,
 verify check up front — G2 as behavior). See
 [`templates/CLAUDE.template.md`](./plugins/genesis/templates/CLAUDE.template.md).
 
+How *much* work a task deserves — effort, agents, tests, reviews — is a separate
+question with its own add-on: [genesis-pace](#companion-genesis-pace).
+
 ---
 
 ## Customize & control
@@ -422,11 +433,40 @@ Full details in [plugins/genesis-usage/README.md](./plugins/genesis-usage/README
 
 ---
 
+## Companion: genesis-pace
+
+A separate, optional plugin: one page of working rules that decide **how much
+work a task deserves**. GENESIS says what must be recorded. Pace says how much of
+a task to hand over at once, how to cut a big job between agents and which model
+and effort each piece gets, what to test, who looks at the result, and when it is
+finished. Its one line: *spend where a mistake is expensive, stop where nobody
+would notice*.
+
+The rules are built on Anthropic's playbook
+[Getting the most out of Opus 5.6](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/)
+and on the record of 642 real agent runs; the source of every rule and what was
+thrown away are in its [ANALYSIS.md](./plugins/genesis-pace/ANALYSIS.md). It is
+not a discount: in short trials a request cost 1.6 to 4.1 times as much as with
+Claude Code alone, because the result gets looked at and reviewed. There are no
+hooks in it, and in a GENESIS project the gates win over its rules.
+
+```text
+/plugin install genesis-pace@godshiba
+```
+
+```text
+/genesis-pace:setup
+```
+
+Full details in [plugins/genesis-pace/README.md](./plugins/genesis-pace/README.md).
+
+---
+
 ## Repo map
 
 ```text
 genesis/                            the marketplace repo
-├── .claude-plugin/marketplace.json two plugins: genesis, genesis-usage
+├── .claude-plugin/marketplace.json three plugins: genesis, genesis-usage, genesis-pace
 ├── README.md · README.zh-CN.md · README.ru.md
 ├── CHANGELOG.md · EXAMPLES.md · LICENSE
 ├── tests/run.sh                    hook test suite (45 scenarios, runs in CI)
@@ -441,7 +481,9 @@ genesis/                            the marketplace repo
     │   ├── agents/                 gate-auditor, genesis-architect, doc-curator
     │   └── hooks/                  hooks.json + 7 scripts (G7 guard/resume/snapshot,
     │                               G1/G3 nudges, G2 commit reminder + config guard)
-    └── genesis-usage/              the companion sensor (+ statusline, setup skill)
+    ├── genesis-usage/              the companion sensor (+ statusline, setup skill)
+    └── genesis-pace/               the working rules (+ setup, brief, deep, shot,
+                                    second-round, critic agent, ANALYSIS.md)
 ```
 
 Start with [MASTER.md](./plugins/genesis/MASTER.md) for the *why*,

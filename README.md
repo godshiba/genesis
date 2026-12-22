@@ -4,117 +4,39 @@ English | [中文](./README.zh-CN.md) | [Русский](./README.ru.md)
 
 # GENESIS
 
-A project operating system for Claude Code. One doctrine: **what isn't
-registered doesn't exist.**
+**A Claude Code plugin for projects that take weeks.** It gives Claude one way of
+working: what to remember between sessions, how much work a task deserves, how to
+split it between agents, and when to stop.
 
-GENESIS gives a project a permanent memory that outlives any single session,
-defines "done" as a set of mechanical gates instead of a feeling, and wires
-those gates into Claude Code's hooks so the discipline runs itself — including
-when *you* forget. It is a thin shell over Claude Code's existing architecture,
-not a replacement for any of it: in a project that hasn't opted in, GENESIS is
-completely silent.
+You answer one round of questions. From then on
 
-Distilled from six real shipped projects (the evidence record is in
-[ANALYSIS.md](./plugins/genesis/ANALYSIS.md)); the full doctrine is in
-[MASTER.md](./plugins/genesis/MASTER.md); a worked end-to-end example is in
-[EXAMPLES.md](./EXAMPLES.md).
-
----
-
-## Contents
-
-- [Why GENESIS exists](#why-genesis-exists) — the three problems it solves
-- [The mental model](#the-mental-model--four-mechanisms-one-loop) — how the pieces fit
-- [Install & setup](#install--setup)
-- [How it works, end to end](#how-it-works-end-to-end) — the synergy, what calls what
-- [The components in detail](#the-components-in-detail)
-  - [The six registries](#the-six-registries) · [The seven gates](#the-seven-gates) ·
-    [Slash commands](#slash-commands-skills) · [Agents](#agents) · [Hooks](#hooks) ·
-    [The conduct layer](#the-conduct-layer)
-- [Customize & control](#customize--control)
-- [What it affects — and what it doesn't](#what-it-affects--and-what-it-doesnt)
-- [Companion: genesis-usage](#companion-genesis-usage)
-- [Companion: genesis-pace](#companion-genesis-pace)
-- [Repo map](#repo-map) — navigate the source
-- [Evolving GENESIS](#evolving-genesis) · [License](#license)
+- every session starts where the last one stopped,
+- a big job is cut into pieces before any agent starts, each with a model and an
+  effort that fit,
+- what people will see gets looked at, read once by a fresh critic, and is then
+  finished,
+- a commit is stopped once when it leaves a TODO without an issue, a skipped test,
+  or a document that names a deleted file.
 
 ---
 
-## Why GENESIS exists
+## Do you need it?
 
-Three taxes get paid on every multi-session project. GENESIS exists to stop
-paying them.
+| Yes | No |
+|---|---|
+| The project will take weeks, and no session sees all of it | It will be done in a few days |
+| You let several agents work at once | One session does everything |
+| Decisions get lost, and somebody "repairs" what was meant that way | `CLAUDE.md` holds all there is to know |
+| Work never ends: one more round, one more check | |
 
-**1. Amnesia.** Every Claude Code session starts blank. The model that knew why
-you chose SQLite, which API lies in its own docs, and what the next step was —
-gone the moment the session ends. The next session re-reads the tree, re-derives
-the decisions, and steps on the same landmines. *GENESIS fix:* project knowledge
-lives in repo files (the registries) that no session boundary can erase, and the
-next session auto-loads the last handoff before you type a word.
-
-**2. Drift.** A project begun without examined assumptions about scope,
-architecture, and "done" slowly becomes something nobody decided to build.
-*GENESIS fix:* the prep protocol forces the unasked questions — purpose, hard
-constraints, and at least three explicit non-goals — before any code exists, and
-the architecture is recorded as a contract, not a vibe.
-
-**3. The two cutoffs.** A session ends two ways, both lossy: the context window
-fills and Claude Code compacts the conversation into a summary, or the usage cap
-is hit and it stops cold. *GENESIS fix:* a pre-compaction hook snapshots the
-working tree before the summary, and `/genesis:close` (manually, or triggered by
-the companion sensor) writes a real handoff before the cap — so either way the
-next session resumes instead of restarting.
-
-The throughline: **discipline that depends on memory fails; discipline wired into
-files and hooks does not.**
+On a small project Claude Code alone is faster and cheaper. We measured it:
+[the numbers](#what-it-costs).
 
 ---
 
-## The mental model — four mechanisms, one loop
+## Start
 
-GENESIS is four kinds of thing working as one closed loop:
-
-```
-   ┌──────────────────────────────────────────────────────────────┐
-   │  REGISTRIES   the memory.  Six markdown files in docs/registry/│
-   │               that hold every decision, gotcha, issue, and     │
-   │               handoff. The single source of truth.             │
-   │                      ▲ read/write          ▲ read/write        │
-   │  SKILLS  ────────────┘                     │   HOOKS  ─────────┘
-   │  the verbs.  Slash commands you (or         the immune system.
-   │  Claude) run to read and update the         Shell scripts that fire
-   │  registries: init, close, decision…         automatically on Claude
-   │        │ delegate read-heavy work           Code events — they nudge,
-   │        ▼                                     block, snapshot, and
-   │  AGENTS                                      resume without being asked.
-   │  the researchers.  Read-only subagents
-   │  a skill hands a big reading job to, so
-   │  the main context window stays free.
-   └──────────────────────────────────────────────────────────────┘
-```
-
-- **Registries** are the *state* — what the project knows. ([detail](#the-six-registries))
-- **Skills** are the *operations* a person or Claude invokes. ([detail](#slash-commands-skills))
-- **Agents** are *delegated analysts* — a skill sends read-heavy work (survey the
-  tree, audit a big diff) to a subagent that burns its own context and returns
-  only a conclusion. ([detail](#agents))
-- **Hooks** are *mechanical enforcement* — they run on Claude Code's own events
-  (session start, turn end, before commit, after a write), so the rules apply
-  even when nobody remembers them. ([detail](#hooks))
-
-Why four and not one: each gate gets *the strongest enforcement its nature
-allows*. A rule a script can check becomes a hook. A rule that needs the
-project's check command becomes a skill. A judgment call becomes an agent prompt.
-Nothing is left as a slogan.
-
----
-
-## Install & setup
-
-### 1 — Install the plugin
-
-Run these one at a time (each is a separate command — pasting both on one line
-breaks the URL):
+Run the lines one at a time:
 
 ```text
 /plugin marketplace add godshiba/genesis
@@ -124,395 +46,244 @@ breaks the URL):
 /plugin install genesis@godshiba
 ```
 
-Optionally add the companion usage sensor (see
-[genesis-usage](#companion-genesis-usage)):
-
-```text
-/plugin install genesis-usage@godshiba
-```
-
-And, just as optional, the rules for how much work a task deserves (see
-[genesis-pace](#companion-genesis-pace)):
-
-```text
-/plugin install genesis-pace@godshiba
-```
-
-### 2 — Initialize a project
-
-In any project, new or existing:
+Then, in your project, new or old:
 
 ```text
 /genesis:init
 ```
 
-It interviews you about the **project** — purpose, hard constraints, success
-criteria, at least three non-goals, and whether it gets tests or leans on
-typecheck/lint. It does **not** ask you to choose gates: there is no setup
-window, and all seven ship on. On an existing repo it reads your manifests, git
-history, and existing design specs instead of asking. The output is a tailored
-`CLAUDE.md` plus `docs/registry/`. That is the whole setup — the gates enforce
-from here on, and the next session auto-resumes from the last handoff.
+It reads what is there, asks at most four questions with a recommendation for
+each, and writes a handful of short files. Claude Code will ask you to allow the one
+that goes into `.claude/`. Then start a new session and work as you always do. There
+is nothing to memorize.
 
-### 3 — Tune or silence gates (optional)
-
-Every gate defaults to on. The easiest way to change that is
-**`/genesis:config`** — an interactive walk that shows each gate's current value,
-lets you set it to `on` / `warn` / `off`, and writes `settings.json` for you.
-Prefer hand-editing? See [Customize & control](#customize--control).
+If a command is not found yet, run `/reload-plugins`. The hooks need Python 3 and
+stay silent without it.
 
 ---
 
-## How it works, end to end
+## What changes
 
-This is the synergy — the same registries, touched by skills, agents, and hooks,
-across the life of a project. Follow one project through:
+| You | What happens |
+|---|---|
+| open a session | Claude already has the last handoff, the commits made since, the next task and the days left until people see it |
+| ask for a small edit | It is done and looked at. No plan, no notes, no agents |
+| write one line about something big | Claude completes it from the project: for whom, when it is done, what stays as it is |
+| give it a job for several agents | It shows you the cut first: the pieces, who does them, what you will be able to look at |
+| ask for something "better" | One idea carried through, one critic, one pass of fixes, and a line about what is still weak |
+| commit | The hook looks at the lines you are about to commit. When something is missing, it says what, once; the second try goes through |
+| leave | `/genesis:close` writes the next step in eight lines. After three commits in a session without one you get a single reminder |
 
-**① Prep — `/genesis:init`.** The skill runs five steps (interrogate,
-investigate, architect, phase, generate). For non-trivial projects it *delegates*
-the architecture step to the **`genesis-architect`** agent, which returns a
-dependency-graph-as-contract and decision entries. The skill writes `CLAUDE.md`
-and seeds `docs/registry/`: the architecture choices land in `DECISIONS.md`, the
-risks in `ISSUES.md`, the phases in `ROADMAP.md`. The project now has a memory.
+The same request twice, "make this page better, make it perfect":
 
-**② Build — hooks + capture skills, continuously.** As Claude writes code, hooks
-fire automatically with no command:
-- create a file not in `FILES.md` → **g1** nudges to register it (G1).
-- write a `TODO`/`FIXME` with no issue id → **g3** nudges to file it (G3).
-- edit an eslint/vitest config → **g2-config-guard** reminds that fixing code
-  beats weakening a gate (G2/G6).
-- run `git commit` → **g2-commit-reminder** injects "is the check command green?"
-  (G2).
+![The front page of a small sample shop, made better by Claude Code alone and with GENESIS](./assets/same-request.png)
 
-  And when something is worth keeping, a five-second capture skill writes it
-  straight to a registry: `/genesis:landmine`, `/genesis:decision`,
-  `/genesis:issue`. `/genesis:status` prints a one-screen dashboard any time.
-
-**③ Verify — `/genesis:gate-check`.** Before a commit, this skill audits all
-seven gates and reports pass/fail. For a large diff (10+ files) it *delegates* to
-the **`gate-auditor`** agent, which reads the diff and registries and returns a
-structured report — keeping the main window free. It never fixes silently; it
-reports, then offers.
-
-**④ End — `/genesis:close`.** The exit ritual: audit, settle the tree, and append
-the `SESSION_LOG.md` handoff (what changed, repo state, the next concrete step).
-Writing that entry is what satisfies the **g7-session-guard** Stop hook, which
-would otherwise *block* a turn that changed code without a handoff. Close is the
-proper way to clear the block.
-
-**⑤ Survive the cutoffs — automatic.** If the context window fills mid-work, the
-**g7-precompact-snapshot** hook writes a mechanical breadcrumb of the tree to
-`.session-snapshot.md` before Claude Code compacts. If the usage cap looms, the
-companion sensor tells you (or makes Claude) run `/genesis:close` first.
-
-**⑥ Resume — automatic, zero cold start.** Next session, the
-**g7-session-resume** hook (SessionStart) reads `docs/registry/` and injects the
-last `SESSION_LOG` entry, the next unchecked `ROADMAP` task, the open-issue count,
-and any snapshot — before you type. The loop is closed without anyone remembering
-to read.
-
-**⑦ Improve — `/genesis:learn`.** After shipping, this skill mines the registries
-for lessons: a recurring landmine becomes a `CLAUDE.md` invariant; a rule this
-project keeps bending becomes a recorded deviation; a pattern worth keeping
-everywhere becomes a proposed change to the GENESIS templates upstream.
-
-The heart of it is **G7, which is three coordinated pieces plus a safety net**:
-
-```
-  /genesis:close ──writes──▶ SESSION_LOG.md ──read by──▶ g7-session-resume (next session)
-        ▲                         ▲
-        │ satisfies               │ backstopped by
-  g7-session-guard          g7-precompact-snapshot
-  (Stop: blocks until           (PreCompact: breadcrumb
-   the handoff exists)           if the window fills first)
-```
-
-Write side (a skill), enforce side (a Stop hook), read side (a SessionStart
-hook), and a snapshot net for the compaction boundary. No single piece relies on
-human memory.
+*100 seconds and $0.55 alone; 358 seconds and $1.65 with GENESIS. There you borrow a
+lantern and carry it down the page.* More from the sample project, with the real
+files: [EXAMPLES.md](./EXAMPLES.md)
 
 ---
 
-## The components in detail
+## How it works
 
-### The six registries
+```text
+CLAUDE.md                    what is special about this project     yours
+.claude/rules/genesis.md     how to work, one page                  replaced by updates
+docs/registry/               the memory                             short, gets pruned
+```
 
-Live at `docs/registry/` in every GENESIS project — plain markdown, the project's
-memory. Skeletons:
-[`templates/registry/`](./plugins/genesis/templates/registry/).
+### The memory
 
-| File | Question it answers | Discipline |
-|------|--------------------|------------|
-| [`FILES.md`](./plugins/genesis/templates/registry/FILES.md) | Where does everything live? | One row per concept/file; add the row when you add the file. |
-| [`ISSUES.md`](./plugins/genesis/templates/registry/ISSUES.md) | What is broken, deferred, or limited? | Sequential `ISS-NNN`, severity-tagged, with an investigation path. Resolved entries move, never delete. |
-| [`DECISIONS.md`](./plugins/genesis/templates/registry/DECISIONS.md) | Why is it built this way? | Append-only: decision, context, **alternatives rejected**, consequences. |
-| [`LANDMINES.md`](./plugins/genesis/templates/registry/LANDMINES.md) | What will trip the next session up? | Inverted behavior, false assumptions, ordering traps. The most valuable file in the system. |
-| [`SESSION_LOG.md`](./plugins/genesis/templates/registry/SESSION_LOG.md) | What happened, and what is next? | Newest on top. Concrete: file paths, what, why, the next step. Reference issues by id. |
-| [`ROADMAP.md`](./plugins/genesis/templates/registry/ROADMAP.md) | What phase are we in, what is its gate? | Phases with acceptance criteria; the resume protocol reads the first unchecked task. |
+It holds what the code, the tests and git cannot tell: above all where the work
+stands and what comes next. A trap or a choice that has a place in the code gets a
+comment there instead. An entry is a few lines long, and every kind has a reason to
+leave. Git keeps what left.
 
-### The seven gates
+| File | Holds | An entry goes when |
+|---|---|---|
+| `SESSION_LOG.md` | The handoff: the next step first | Five newer ones exist |
+| `ROADMAP.md` | The date, the phases, the "later" list | Its phase is closed |
+| `DECISIONS.md` | What was chosen, what lost, and why | Another decision replaces it |
+| `ISSUES.md` | What is broken or put off | The commit that fixes it |
+| `LANDMINES.md` | What cost time and is not visible in the code | The trap is gone |
 
-A task is "done" only when all seven pass. Each is enforced by the mechanism best
-suited to it — that mapping is the whole design:
+Agents read these files and do not write into them. They return their lines and
+the session that leads adds them. In version 1 every agent wrote its own, and more
+than half of all merge conflicts were in these files.
 
-| # | Gate | Rule | Enforced by |
-|---|------|------|-------------|
-| G1 | Registration | Every new file gets a `FILES.md` row | **hook** `g1-registration-nudge` + `/genesis:gate-check` |
-| G2 | Validation | Check command green; never proceed on red, never disable a test | **hook** `g2-commit-reminder` + `g2-config-guard`; run by `/genesis:gate-check`, `/genesis:close` |
-| G3 | Issue | Every bug/deferral becomes `ISS-NNN`, not a TODO | **hook** `g3-todo-nudge` + `/genesis:issue` |
-| G4 | Doc-sync | Change X → update doc Y, same commit (per the CLAUDE.md map) | **skill** `/genesis:gate-check`, `/genesis:docs` |
-| G5 | Landmine | Gotchas recorded the moment they cost time | **agent** `gate-auditor` (probes) + `/genesis:landmine` |
-| G6 | Decision | Non-obvious choices recorded with rejected alternatives | **agent** `gate-auditor` (probes) + `/genesis:decision` |
-| G7 | Session | Work ends with a handoff: what changed, repo state, next step | **hook** `g7-session-guard` (blocks) + `/genesis:close` (writes) |
+### A big job
 
-Three enforcement classes: **mechanical + generic** → hooks (G1, G3, G7 block/
-nudge; G2's reminders); **mechanical + project-specific** → skills (running *your*
-check command, auditing *your* doc-sync map); **judgment calls** → the agent,
-which flags *probable* misses for G5/G6 rather than pretending grep can detect a
-decision.
+Agents that run for hours are rarely stuck. They were given several jobs in one. So
+the thought goes into the cut:
 
-### Slash commands (skills)
+```text
+                ┌─ 2a  other screens    Opus · medium ─┐
+1  the base ────┼─ 2b  payment          Opus · high   ─┼──── 3  join, run every
+   Opus · high  └─ 2c  export 40 icons  Sonnet · low  ─┘        check once, look
+   goes alone      side by side, own files each                 at the whole
+```
 
-Ten commands. Each is a markdown instruction file under
-[`plugins/genesis/skills/`](./plugins/genesis/skills/); all interactive ones use
-Claude Code's question UI, and all are safe to run any time (they read first,
-write only what you confirm).
+One agent gets one result you can open by itself. The base goes first and alone. A
+brief holds what the agent cannot know. The model follows the kind of work, the
+effort its difficulty and the price of a mistake:
 
-| Command | What it does | When | Touches |
-|---------|--------------|------|---------|
-| [`/genesis:init`](./plugins/genesis/skills/init/SKILL.md) | The prep protocol: interrogate → investigate → architect → phase → generate. Delegates architecture to `genesis-architect`. | Starting or retrofitting a project | writes `CLAUDE.md` + all registries |
-| [`/genesis:docs`](./plugins/genesis/skills/docs/SKILL.md) | Curate scattered docs: inventory, classify, absorb registry-knowledge, **lift decisions out of specs**, reorganize behind an approval gate, one revertible commit. Delegates to `doc-curator`. | An existing repo with messy docs | moves docs; seeds registries |
-| [`/genesis:config`](./plugins/genesis/skills/config/SKILL.md) | Interactively set each gate `on`/`warn`/`off` and write `settings.json`. | Tuning enforcement | `settings.json` `env` |
-| [`/genesis:status`](./plugins/genesis/skills/status/SKILL.md) | Read-only one-screen dashboard: phase, open issues, registry sizes, last handoff age, tree state. | "Where are we?" | reads only |
-| [`/genesis:gate-check`](./plugins/genesis/skills/gate-check/SKILL.md) | Audit all seven gates, report pass/fail, offer fixes. Delegates big diffs to `gate-auditor`. | Before a commit / end of task | runs check command; reads registries |
-| [`/genesis:close`](./plugins/genesis/skills/close/SKILL.md) | The G7 exit ritual: audit, settle tree, write the `SESSION_LOG` handoff, sync roadmap, clear the snapshot. Has an emergency mode for an imminent usage cap. | Ending a session | `SESSION_LOG.md`, `ROADMAP.md` |
-| [`/genesis:landmine`](./plugins/genesis/skills/landmine/SKILL.md) | Five-second capture of a gotcha. | Something just cost you ten confused minutes | `LANDMINES.md` |
-| [`/genesis:decision`](./plugins/genesis/skills/decision/SKILL.md) | Record a choice with its rejected alternatives. | You chose between real options | `DECISIONS.md` |
-| [`/genesis:issue`](./plugins/genesis/skills/issue/SKILL.md) | Register `ISS-NNN` with severity + investigation path; optional GitHub mirror. | A bug/deferral shouldn't live in a TODO | `ISSUES.md` |
-| [`/genesis:learn`](./plugins/genesis/skills/learn/SKILL.md) | The feedback loop: mine registries for lessons; apply project-level ones, propose upstream template changes. | After shipping a phase/release | `CLAUDE.md` / proposes plugin PRs |
+| The piece | Model | Effort |
+|---|---|---|
+| Mechanical, a mistake shows at a glance | Sonnet | low |
+| Has a clear brief: a feature, a text, an ordinary bug | Opus | medium |
+| New or hard, or a mistake is costly: money, sign-in, data | Opus | high |
+| The last check before something that cannot be undone | Opus | xhigh |
 
-### Agents
+The sizes are for planning, not limits: a working agent is never cut off or
+hurried.
 
-Three read-only subagents in [`plugins/genesis/agents/`](./plugins/genesis/agents/).
-A skill *delegates* to one when the work is read-heavy — the agent spends *its
-own* context window on the reading and returns only the conclusion, so the main
-window is preserved (the context-economy rule from the doctrine). Agents never
-modify files; the main thread executes after you approve.
+### Seven gates
 
-| Agent | Called by | Does | Returns |
-|-------|-----------|------|---------|
-| [`genesis-architect`](./plugins/genesis/agents/genesis-architect.md) | `/genesis:init` (step 3, non-trivial projects) | Designs the dependency-graph-as-contract: layers, permitted imports, one trust boundary, pure core vs impure shell | The graph + numbered invariants + `DECISIONS.md`-ready entries + the top architectural risk |
-| [`gate-auditor`](./plugins/genesis/agents/gate-auditor.md) | `/genesis:gate-check`, `/genesis:close` (10+ file diffs) | Audits the working tree against all seven gates; runs the check command; probes G5/G6 as judgment calls | A structured `GATE AUDIT` report; G2-red is always an overall FAIL |
-| [`doc-curator`](./plugins/genesis/agents/doc-curator.md) | `/genesis:docs` (>5 doc files) | Inventories and classifies every doc, detects gaps and staleness against the code, lifts decisions out of specs | A revertible migration plan + registry entries to seed + drafts for missing docs |
+A small edit is done when somebody has looked at it. Anything bigger is done when:
 
-### Hooks
+1. **Map:** a new part of the project has a row on the map.
+2. **Checked:** the tests that cover the change pass, and none was switched off.
+3. **Issues:** what stays undone is an entry, not a TODO.
+4. **Documents:** none of them says something untrue.
+5. **Landmines:** what cost time is written down.
+6. **Decisions:** a choice has its reason, and what lost.
+7. **Handoff:** the next step is on top of the log.
 
-Seven shell scripts wired to Claude Code events in
-[`plugins/genesis/hooks/hooks.json`](./plugins/genesis/hooks/hooks.json) (the
-companion adds one more). They are how the gates run themselves. **Every hook
-fails open**: outside a GENESIS project (no `docs/registry/`), or on a machine
-without `git`/`python3`, it exits silently.
+A hook checks what a script can be sure about: 1, 3, part of 2 and part of 4. The
+rest is judgement and stays with Claude and you. Why it is built this way:
+[MASTER.md](./plugins/genesis/MASTER.md).
 
-| Hook script | Event | Effect | Default toggle |
-|-------------|-------|--------|----------------|
-| [`g7-session-resume`](./plugins/genesis/hooks/scripts/g7-session-resume.sh) | SessionStart | Injects the last handoff, next roadmap task, open-issue count, and any snapshot as context | `GENESIS_RESUME` |
-| [`g7-session-guard`](./plugins/genesis/hooks/scripts/g7-session-guard.sh) | Stop | **Blocks** (exit 2) ending a turn that changed code with no new `SESSION_LOG` entry | `GENESIS_G7` (`on`/`warn`/`off`) |
-| [`g7-precompact-snapshot`](./plugins/genesis/hooks/scripts/g7-precompact-snapshot.sh) | PreCompact | Writes a tree-state breadcrumb to `.session-snapshot.md` before compaction | `GENESIS_PRECOMPACT` |
-| [`g2-commit-reminder`](./plugins/genesis/hooks/scripts/g2-commit-reminder.sh) | PreToolUse · Bash | On `git commit`, injects "run the check command" — never blocks | `GENESIS_G2` |
-| [`g1-registration-nudge`](./plugins/genesis/hooks/scripts/g1-registration-nudge.sh) | PostToolUse · Write | New, untracked file absent from `FILES.md` → nudge | `GENESIS_G1` (`on`/`warn`/`off`) |
-| [`g3-todo-nudge`](./plugins/genesis/hooks/scripts/g3-todo-nudge.sh) | PostToolUse · Write\|Edit | New `TODO`/`FIXME`/`HACK`/`XXX` with no `ISS-` id → nudge (scans only the new content) | `GENESIS_G3` (`on`/`warn`/`off`) |
-| [`g2-config-guard`](./plugins/genesis/hooks/scripts/g2-config-guard.sh) | PostToolUse · Write\|Edit | Editing an eslint/vitest/prettier-style quality config → reminder (compiler configs excluded) | `GENESIS_G2_CONFIG` (`on`/`warn`/`off`) |
+### The commands
 
-`warn` keeps a hook's message but never blocks or interrupts (exit 0); `off`
-silences just that hook. Only `g7-session-guard` ever blocks a turn; the rest
-nudge (their message is shown to Claude, the action already happened).
+Claude calls these itself when they fit:
 
-### The conduct layer
+| Command | What it does |
+|---|---|
+| `/genesis:init` | Sets a project up, moves one from version 1, or installs the rules for all projects (`global`) |
+| `/genesis:brief` | Turns one line into a full request, or cuts a big job for agents |
+| `/genesis:deep` | Raises Claude's effort to high until the end of the turn |
+| `/genesis:shot` | Pictures of a page at desktop and phone width, frames of a hover, click or scroll, and what moved |
+| `/genesis:second-round` | Checklists by kind of work: page, animation, post, README, payment |
+| `/genesis:gate-check` | Checks what is about to be committed; `full` runs everything once |
+| `/genesis:close` | Writes the handoff; `now` when a limit is near, `phase` also prunes the memory |
 
-Gates govern *artifacts*; the Conduct section in every generated `CLAUDE.md`
-governs *behavior while producing them* — four rules adapted from Karpathy's
-LLM-pitfall guidelines, wired to the gates: **surface assumptions** (an
-assumption that shaped the approach is a G6 decision), **simplicity first**,
-**surgical diffs** (which keeps G4 honest), **goal-driven steps** (state the
-verify check up front — G2 as behavior). See
-[`templates/CLAUDE.template.md`](./plugins/genesis/templates/CLAUDE.template.md).
+These are yours alone and cost nothing until you type them:
 
-How *much* work a task deserves — effort, agents, tests, reviews — is a separate
-question with its own add-on: [genesis-pace](#companion-genesis-pace).
+| Command | What it does |
+|---|---|
+| `/genesis:status` | One screen: the date, the next task, the handoff, open issues |
+| `/genesis:note` | Writes a decision, a trap, an issue or a rule where it belongs |
+| `/genesis:docs` | Puts scattered documents in order, in one commit you can revert |
+| `/genesis:config` | Changes what is checked |
+
+One agent comes with them: `critic`, fresh eyes on finished work. It reads only,
+runs once and gives no marks.
 
 ---
 
-## Customize & control
+## What it costs
 
-Every gate has an intensity dial; you tune GENESIS instead of uninstalling it.
+The same small shop and the same eight sessions, from setup to "where do we
+stand?", one run each:
 
-**The interactive way — [`/genesis:config`](./plugins/genesis/skills/config/SKILL.md).**
-It reads the current state (global and per-project), walks each gate, and writes
-the file for you. No JSON, no memorized variable names.
+| | Time | Cost |
+|---|---|---|
+| Claude Code alone | 263 s | $1.79 |
+| GENESIS 1 | 415 s | $2.89 |
+| **GENESIS 2** | **290 s** | **$2.30** |
 
-**The manual way — environment variables.** Set them **globally** in
-`~/.claude/settings.json` under `"env"`, or **per-project** in a repo's
-`.claude/settings.json` (which overrides the global value *there only*):
+The work was equally good. So on a small project you pay 28% more and get little for
+it: Claude Code remembers a few decisions without help.
 
-| Variable | Values | Default | Controls |
-|----------|--------|---------|----------|
-| `GENESIS_G7` | `on` / `warn` / `off` | `on` | Session gate. `on` blocks a turn that changed code without a `SESSION_LOG` entry; `warn` advises. |
-| `GENESIS_G1` | `on` / `warn` / `off` | `on` | Unregistered-file nudge. |
-| `GENESIS_G3` | `on` / `warn` / `off` | `on` | Orphan TODO/FIXME nudge. |
-| `GENESIS_G2_CONFIG` | `on` / `warn` / `off` | `on` | Quality-config guard. |
-| `GENESIS_G2` | `on` / `off` | `on` | Pre-commit validation reminder. |
-| `GENESIS_PRECOMPACT` | `on` / `off` | `on` | Pre-compaction snapshot. |
-| `GENESIS_RESUME` | `on` / `off` | `on` | Session-resume context loader. |
-| `GENESIS_OFF` | `1` | unset | Master kill switch — silences every GENESIS hook. |
-| `GENESIS_GITHUB` | `on` / `off` | `off` | Opt-in GitHub issue mirroring for `/genesis:issue`. Not a gate. Acts only if `gh` is installed + authed and the repo has a `github.com` remote — otherwise silently local. |
+On a project half a year old, seven questions cost about the same with the memory and
+without it. What only the memory knew was what comes next, and one trap in six; the
+other five Claude found in comments and tests. So GENESIS does not make Claude faster.
+It keeps what the code cannot say.
 
-Claude Code reads these at startup, so start a new session after editing for a
-change to take effect.
+Work that people will see costs more on purpose, about 2 to 4 times as much, because
+it is looked at on two screens and read by somebody who did not make it. In one
+trial that reader found a refund that kept half of a customer's deposit while every
+test was green.
 
-```json
-// ~/.claude/settings.json — soften the one blocking gate everywhere
-{ "env": { "GENESIS_G7": "warn" } }
-```
-
-```json
-// <repo>/.claude/settings.json — silence two nudges in one noisy repo only
-{ "env": { "GENESIS_G3": "off", "GENESIS_G2_CONFIG": "off" } }
-```
-
-```json
-// turn every GENESIS hook silent without uninstalling
-{ "env": { "GENESIS_OFF": "1" } }
-```
-
-Dialing a gate down is a deliberate choice — and recording *why* in
-`DECISIONS.md` is the G6 gate doing its job. The companion
-[genesis-usage](#companion-genesis-usage) has its own knobs.
+In every session of your project GENESIS adds about 2,700 tokens to the context.
+[All measurements, including what speaks against it](./plugins/genesis/ANALYSIS.md)
 
 ---
 
-## What it affects — and what it doesn't
+## Settings
 
-**It affects** a project only after you run `/genesis:init` (or it finds a
-`docs/registry/`). Then: it adds `docs/registry/` and a `CLAUDE.md`; the hooks
-inject resume context at session start, nudge on writes, and the G7 guard can
-block a turn end until you log a handoff; `/genesis:gate-check` and
-`/genesis:close` run *your* check command.
+Everything is on. `/genesis:config` changes it, for one project or for all:
 
-**It does not affect** anything else. In a project without `docs/registry/`,
-every hook is silent (fail-open). It makes **no network calls and has no
-telemetry** — hooks read only what Claude Code hands them on stdin and write only
-inside your repo (plus a tiny throttle file in the temp dir for the usage
-sensor). It does **not** replace Claude Code's architecture — it composes with
-your other plugins, agents, and skills (including learning systems like ECC:
-GENESIS persists to repo files, they persist to their own state; no overlap). It
-is **stack-agnostic**; hooks use `git`/`python3` when present and stay silent
-when not. **git and GitHub are capabilities, not requirements:** with no repo
-the registries, resume, and capture commands still work and nothing mentions
-git — only the commit-aware gates go quiet; GitHub is touched only when you set
-`GENESIS_GITHUB=on` and `gh` is installed and authed. It is plain markdown and
-shell — [fork it](#evolving-genesis) and make it yours.
+| Variable | Values | What it does |
+|---|---|---|
+| `GENESIS_RESUME` | `on`, `off` | What a session is given at its start |
+| `GENESIS_G2` | `on`, `off` | The check before a commit, as a whole |
+| `GENESIS_G1`, `GENESIS_G3`, `GENESIS_G4`, `GENESIS_G2_CONFIG` | `on`, `warn`, `off` | Its parts: map, TODO, documents, weakened tests |
+| `GENESIS_G7` | `on`, `block`, `off` | Three commits in one session without a handoff: tells you once, or makes Claude write it |
+| `GENESIS_OFF` | `1` | All hooks off |
+
+The page of rules in your project is yours to edit. `CLAUDE.md` wins over it.
 
 ---
 
-## Companion: genesis-usage
+## Coming from GENESIS 1
 
-A separate, optional plugin in this marketplace — a usage **sensor, not a HUD**.
-Claude Code exposes the subscriber `rate_limits` (5-hour and 7-day windows) to
-the statusline, so the statusline feeds them to a Stop-hook sensor that, when you
-near a cap with the reset still far off, recommends or auto-triggers
-`/genesis:close` so a session ends with a clean handoff instead of a hard cutoff.
-It is the *trigger* half of the G7 emergency close. The one-line statusline is the
-required data feed; desktop notifications optional; same per-project/global env
-model.
+```text
+/plugin marketplace update godshiba
+```
+
+**Please update even if you keep your old files.** Version 1 could run a Python file
+that lay in the folder you opened. An audit also found that its two main promises,
+the handoff at the start and the reminder before a commit, had never reached Claude.
+[What was wrong](./plugins/genesis/ANALYSIS.md#1-what-was-wrong-with-version-1)
+
+Then, in a new session, run `/genesis:init` in the project. It shows what goes and
+what stays, asks once, and makes one commit that one revert undoes. Until then the
+new hooks work with your old files. A small project took 78 seconds and $0.65. One
+with half a year of notes took six and a half minutes and $9.84, and 650,000
+characters became 84,000.
+
+If you installed `genesis-pace`, it is part of GENESIS now. The marketplace sends
+you over by itself; `/genesis:init global` replaces its page of rules.
+[What replaced which command](./CHANGELOG.md)
+
+---
+
+## Good to know
+
+- **Outside your projects the hooks are silent.** They look for `docs/registry/`.
+  Claude still sees the names of the commands there, about 760 tokens. No network
+  calls, no telemetry.
+- **The rules are instructions.** Claude can miss one. Say so, and it usually
+  recovers.
+- **Updates come when you ask:** `/plugin marketplace update godshiba`. To get them
+  by themselves, open `/plugin`, Marketplaces, and turn on auto-update.
+- **To remove it:** `/genesis:init remove`, then uninstall the plugin. Your
+  `CLAUDE.md` and `docs/registry/` are plain files and stay.
+- **`shot` needs Node 22 and Chrome** and has been tried on macOS only. Claude Code
+  asks whether it may run; for work on pages, allow it for good.
+- **Written for Opus 5.6** and tried in Claude Code 2.1.355. If your plan is short
+  on Opus, move the `medium` row of the table to Sonnet first.
+
+---
+
+## Before a limit cuts you off
+
+[genesis-usage](./plugins/genesis-usage/README.md) is a small plugin of its own. It
+watches the 5-hour and weekly limits of a Pro or Max plan and tells you in time to
+write the handoff:
 
 ```text
 /plugin install genesis-usage@godshiba
 ```
 
-Full details in [plugins/genesis-usage/README.md](./plugins/genesis-usage/README.md).
-
 ---
 
-## Companion: genesis-pace
+## Taking part
 
-A separate, optional plugin: one page of working rules that decide **how much
-work a task deserves**. GENESIS says what must be recorded. Pace says how much of
-a task to hand over at once, how to cut a big job between agents and which model
-and effort each piece gets, what to test, who looks at the result, and when it is
-finished. Its one line: *spend where a mistake is expensive, stop where nobody
-would notice*.
-
-The rules are built on Anthropic's playbook
-[Getting the most out of Opus 5.6](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/)
-and on the record of 642 real agent runs; the source of every rule and what was
-thrown away are in its [ANALYSIS.md](./plugins/genesis-pace/ANALYSIS.md). It is
-not a discount: in short trials a request cost 1.6 to 4.1 times as much as with
-Claude Code alone, because the result gets looked at and reviewed. There are no
-hooks in it, and in a GENESIS project the gates win over its rules.
-
-```text
-/plugin install genesis-pace@godshiba
-```
-
-```text
-/genesis-pace:setup
-```
-
-Full details in [plugins/genesis-pace/README.md](./plugins/genesis-pace/README.md).
-
----
-
-## Repo map
-
-```text
-genesis/                            the marketplace repo
-├── .claude-plugin/marketplace.json three plugins: genesis, genesis-usage, genesis-pace
-├── README.md · README.zh-CN.md · README.ru.md
-├── CHANGELOG.md · EXAMPLES.md · LICENSE
-├── tests/run.sh                    hook test suite (45 scenarios, runs in CI)
-└── plugins/
-    ├── genesis/
-    │   ├── .claude-plugin/plugin.json
-    │   ├── MASTER.md               the doctrine — why each piece exists
-    │   ├── ANALYSIS.md             the six-project autopsy it was distilled from
-    │   ├── templates/              CLAUDE.template.md + the six registry skeletons
-    │   ├── skills/                 init, docs, config, status, gate-check, close,
-    │   │                           landmine, decision, issue, learn
-    │   ├── agents/                 gate-auditor, genesis-architect, doc-curator
-    │   └── hooks/                  hooks.json + 7 scripts (G7 guard/resume/snapshot,
-    │                               G1/G3 nudges, G2 commit reminder + config guard)
-    ├── genesis-usage/              the companion sensor (+ statusline, setup skill)
-    └── genesis-pace/               the working rules (+ setup, brief, deep, shot,
-                                    second-round, critic agent, ANALYSIS.md)
-```
-
-Start with [MASTER.md](./plugins/genesis/MASTER.md) for the *why*,
-[EXAMPLES.md](./EXAMPLES.md) to see generated output, or any
-[`skills/*/SKILL.md`](./plugins/genesis/skills/) to read exactly what a command does.
-
----
-
-## Evolving GENESIS
-
-The system is built to be modified — that is the point of its three layers
-(doctrine → templates → automation, explained in
-[MASTER.md](./plugins/genesis/MASTER.md)). A rule a project keeps violating is
-wrong *for that project* (record the deviation); a pattern several projects
-repeat belongs in the templates. [`/genesis:learn`](./plugins/genesis/skills/learn/SKILL.md)
-is the mechanism: it turns project experience into either a local `CLAUDE.md`
-edit or a PR-ready change against this repo. Plain markdown and shell — fork it
-and make it yours.
-
-## Reporting a bug
-
-Found something broken, or have an idea? Open an issue — both forms are
-pre-filled to ask for what a fix actually needs:
-
-- [Report a bug](https://github.com/godshiba/genesis/issues/new?template=bug_report.yml)
-- [Request a feature](https://github.com/godshiba/genesis/issues/new?template=feature_request.yml)
-
-Include your Claude Code version (`claude --version`), the plugin version, and
-the exact commands you ran. Redact any secrets before pasting logs.
+[Report a bug or an idea](https://github.com/godshiba/genesis/issues/new/choose),
+or read [CONTRIBUTING.md](./CONTRIBUTING.md). It is Markdown, one Python script and
+one for pictures: small enough to read before you trust it.
 
 ## License
 

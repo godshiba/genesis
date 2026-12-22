@@ -1,6 +1,6 @@
 {
   "name": "godshiba",
-  "description": "Plugins by godshiba. Home of GENESIS, a project operating system for Claude Code.",
+  "description": "Plugins by godshiba. Home of GENESIS, one way of working for long projects with Claude Code.",
   "owner": {
     "name": "godshiba"
   },
@@ -8,20 +8,17 @@
     {
       "name": "genesis",
       "source": "./plugins/genesis",
-      "description": "A project operating system for Claude Code: per-project registries, seven hard gates, and a prep protocol that makes any project resumable by any session.",
+      "description": "One way of working for long projects with Claude Code: what to remember between sessions, how much work a task deserves, how to split it between agents, and when to stop. /genesis:init sets a project up in one round of questions; from then on every session starts from the last handoff, and a commit is checked once for what is missing.",
       "category": "workflow"
     },
     {
       "name": "genesis-usage",
       "source": "./plugins/genesis-usage",
-      "description": "A usage sensor, not a HUD: the statusline feeds Claude Code's subscriber rate_limits to a Stop-hook sensor that recommends or auto-triggers /genesis:close before a 5-hour or weekly cutoff strands your work.",
-      "category": "workflow"
-    },
-    {
-      "name": "genesis-pace",
-      "source": "./plugins/genesis-pace",
-      "description": "One page of working rules that keep the work in proportion to the job: whole tasks, model and effort matched to the price of a mistake, agents with one result each, one fresh critic and then stop. Works with GENESIS or alone.",
+      "description": "Tells you to wrap up before a usage limit cuts the session off. The statusline hands the numbers of your 5-hour and 7-day windows to a small sensor, which speaks once for every five points above your limit: a warning, or, if you want it, a stop until the handoff is written. For Pro and Max plans; silent with an API key.",
       "category": "workflow"
     }
-  ]
+  ],
+  "renames": {
+    "genesis-pace": "genesis"
+  }
 }

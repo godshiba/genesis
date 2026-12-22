@@ -1,39 +1,37 @@
 # Contributing to GENESIS
 
-Thanks for helping improve GENESIS. There are three plugins in this repo —
-[`genesis`](./plugins/genesis), [`genesis-usage`](./plugins/genesis-usage) and
-[`genesis-pace`](./plugins/genesis-pace) — all of them plain markdown and small
-scripts, so anyone can read and fix them.
+Thanks for helping. There are two plugins here, [`genesis`](./plugins/genesis) and
+[`genesis-usage`](./plugins/genesis-usage): Markdown and a few small scripts, so
+anybody can read and fix them.
 
-## Reporting a bug or requesting a feature
-
-Open an issue — both forms are pre-filled to ask for what a fix actually needs:
+## Reporting a bug or an idea
 
 - [Report a bug](https://github.com/godshiba/genesis/issues/new?template=bug_report.yml)
 - [Request a feature](https://github.com/godshiba/genesis/issues/new?template=feature_request.yml)
 
-Please include:
+Most useful: which plugin and version (`/plugin` shows it), `claude --version`, the
+exact steps, and the output. Take out API keys, tokens and other secrets first.
 
-- **Which plugin** — `genesis`, `genesis-usage` or `genesis-pace`.
-- **Claude Code version** — output of `claude --version`.
-- **Plugin version** — from the relevant `plugin.json` (e.g. genesis 1.7.1).
-- **Exact steps** — the commands or skills you ran, in order.
-- **Logs** — relevant output, with any secrets (API keys, tokens) redacted.
-
-> Note: this is for bugs in **GENESIS itself**. The in-product `/genesis:issue`
-> skill is different — it logs issues into *your own project's*
-> `docs/registry/ISSUES.md`, not here.
+A hook that spoke when it should not have, or stayed silent when it should have
+spoken, is a bug, also when nothing broke. Tell us the situation.
 
 ## Submitting a change
 
-1. Fork the repo and create a branch.
-2. Keep changes small and focused; GENESIS is intentionally thin.
-3. Run the hook test suite before opening a PR:
+1. Fork the repository and create a branch.
+2. Keep it small. GENESIS is meant to be thin: before you add a rule, name the
+   mistake it would have prevented; before you add a hook, read
+   [when a hook may speak](./plugins/genesis/MASTER.md#5-when-a-hook-may-speak).
+3. Run the tests. They take a few seconds:
+
    ```bash
    bash tests/run.sh
    ```
-4. Update the relevant `README.md` / `CHANGELOG.md` in the same change.
-5. Open a PR describing the problem it solves and what you changed.
+
+   If you changed what a hook prints, also run `bash tests/live.sh`. It asks a real
+   session whether the text arrives and costs a few cents.
+4. A bug in a hook gets a test with the situation it happened in.
+5. Update the README and the changelog in the same change. The Russian and Chinese
+   pages follow the English one; say so if you cannot translate.
 
 ## License
 

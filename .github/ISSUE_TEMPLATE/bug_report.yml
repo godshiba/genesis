@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in GENESIS or one of its companions behaves incorrectly
+description: Something in GENESIS or genesis-usage does not work as it should
 title: "[bug]: "
 labels: ["bug"]
 body:
@@ -16,7 +16,6 @@ body:
       options:
         - genesis
         - genesis-usage
-        - genesis-pace
         - Not sure / several
     validations:
       required: true
@@ -44,7 +43,7 @@ body:
       description: Exact commands / skills you ran, in order.
       placeholder: |
         1. /genesis:init
-        2. answered the interview
+        2. answered its questions
         3. ...
     validations:
       required: true
@@ -53,14 +52,14 @@ body:
     id: gate
     attributes:
       label: Gate or skill involved (if any)
-      placeholder: "e.g. G1 registration gate, /genesis:gate-check, statusline sensor"
+      placeholder: "e.g. the check before a commit, /genesis:close, the statusline"
 
   - type: input
     id: cc-version
     attributes:
       label: Claude Code version
       description: Output of `claude --version`
-      placeholder: "e.g. 1.0.95"
+      placeholder: "e.g. 2.1.355"
     validations:
       required: true
 
@@ -68,7 +67,7 @@ body:
     id: plugin-version
     attributes:
       label: Plugin version
-      description: From plugin.json (e.g. genesis 1.7.1)
+      description: From /plugin (e.g. genesis 2.0.0)
     validations:
       required: true
 

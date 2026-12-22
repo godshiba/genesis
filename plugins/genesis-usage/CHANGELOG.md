@@ -1,5 +1,44 @@
 # Changelog — genesis-usage
 
+## 1.3.0 — 2026-12-22
+
+Found while auditing GENESIS for version 2.
+
+Security:
+
+- **The status line and the sensors ran Python files of the folder a session was
+  opened in.** A `json.py` lying there was loaded instead of Python's own. Python is
+  started isolated now. Your settings still start the old status line, so **run
+  `/genesis-usage:setup` once after this update.**
+
+Fixed:
+
+- **An update could switch the sensor off for good.** Setup wrote the path of the
+  installed version into `statusLine`, and that folder changes with every update.
+  The script is now copied to the plugin's data folder, which stays, and the sensor
+  keeps the copy up to date. If your settings still name an old folder, it says so
+  once per session.
+- **A nearly used week hid the 5-hour window.** Both shared one counter, so at 96%
+  of the week a 5-hour warning at 91% never came. Each window has its own now.
+- **No second warning after a reset.** In a session that lived through a reset the
+  sensor stayed silent for the next window. It starts over now.
+- **`enforce` could use up its warning without showing it**, when another Stop hook
+  had already sent Claude back to work.
+- **A GENESIS project was not recognised from a subfolder**, so `enforce` only
+  warned there.
+
+Added:
+
+- **It works next to your own statusline.** Setup puts the feed in front of the
+  one you have, instead of asking you to replace it.
+
+Changed:
+
+- One script instead of two that repeated each other. The settings keep their names
+  and meanings.
+- With `enforce`, the look between tool calls no longer writes
+  `docs/registry/.session-snapshot.md`: GENESIS 2 reads the state of the tree itself.
+
 ## 1.2.0 — 2026-06-16
 
 Added: **mid-turn watch** (opt-in).

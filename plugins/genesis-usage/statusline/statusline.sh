@@ -10,13 +10,18 @@
 # never to hooks. So on each render this writes the latest rate_limits to a
 # per-session bridge file that the Stop-hook sensor reads. The sensor cannot see
 # usage without this feed - that is why setup installs the statusline.
+#
+# Setup copies this file to the data folder of the plugin, because the folder of
+# an installed version changes with every update. The sensor keeps the copy equal
+# to this one, so change your own statusline, not the copy.
 set -u
 
 command -v python3 >/dev/null 2>&1 || { printf 'genesis-usage'; exit 0; }
 
 input=$(cat 2>/dev/null) || exit 0
 
-printf '%s' "$input" | python3 -c '
+# -I: this runs in the folder of the project, and Python would import a json.py lying there.
+printf '%s' "$input" | python3 -I -c '
 import json, sys, time, tempfile, os, subprocess
 
 def num(x):

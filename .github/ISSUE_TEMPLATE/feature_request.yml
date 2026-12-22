@@ -10,7 +10,6 @@ body:
       options:
         - genesis
         - genesis-usage
-        - genesis-pace
         - New plugin idea
         - Not sure
     validations:

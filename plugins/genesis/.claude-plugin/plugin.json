@@ -1,13 +1,24 @@
 {
   "name": "genesis",
   "displayName": "GENESIS",
-  "version": "1.7.1",
-  "description": "A project operating system for Claude Code. Bootstrap any project with a prep protocol (interrogate, investigate, architect, phase), then keep it honest with per-project registries (files, issues, decisions, landmines, session log, roadmap) and seven hard gates enforced by skills and hooks.",
+  "version": "2.0.0",
+  "description": "One way of working for long projects with Claude Code: what to remember between sessions, how much work a task deserves, how to split it between agents, and when to stop. /genesis:init sets a project up in one round of questions; from then on every session starts from the last handoff, and a commit is checked once for what is missing.",
   "author": {
     "name": "godshiba",
     "url": "https://github.com/godshiba"
   },
   "repository": "https://github.com/godshiba/genesis",
   "license": "MIT",
-  "keywords": ["workflow", "architecture", "registry", "gates", "planning", "session-continuity"]
+  "keywords": [
+    "workflow",
+    "project-memory",
+    "session-continuity",
+    "handoff",
+    "agents",
+    "subagents",
+    "effort",
+    "review",
+    "claude-md",
+    "roadmap"
+  ]
 }

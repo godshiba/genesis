@@ -1,58 +1,20 @@
 ---
 name: gate-check
-description: Audit current work against all seven GENESIS gates before a commit or at the end of a task. Runs the project check command, finds unregistered files, orphan TODOs, doc-sync drift, and missing registry entries. Use when the user asks to gate-check, audit gates, verify gates, or before committing in a GENESIS project (one with docs/registry/).
+description: Checks what is about to be committed - only what the change touches; "full" runs the project's whole check once, before a push or at the end of a batch. Use before committing more than a small edit, or when the user asks to verify, audit or check the work.
+argument-hint: "[full]"
+allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/genesis.py" *)
 ---
 
-# /genesis:gate-check — Audit the Seven Gates
+# Check before a commit $ARGUMENTS
 
-Audits the working tree against every gate and reports pass/fail per gate.
-This skill never fixes silently — it reports, then offers to fix.
+What a script can see:
 
-Requires a GENESIS project (`docs/registry/` exists). If absent, say so and
-suggest `/genesis:init`.
+!`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/genesis.py" check`
 
-If this is not a git work tree, skip the git-based parts (the untracked/new-file
-scan for G1, the diff-vs-default-branch for G4) and audit what changed this
-session against the registries instead — never report a git fact that does not
-exist.
+1. Only documents, texts or comments changed: read the diff once and go to step 5.
+2. A check already passed and nothing has changed since: use that result.
+3. Otherwise run, at the same time, only what covers the change: the type check of the part you touched, the linter on the touched files, the tests next to them or importing them.
+4. `full`: the one command from `CLAUDE.md` that runs everything, once, in the background, and `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/genesis.py" check full`, which looks at the whole branch. It is for a push, for the last commit of a batch, and for a change to shared code, money, sign-in or data.
+5. Then what a script cannot see. Is any document now untrue? Did you choose or learn something the next session would get wrong? Did a screen change that you have not looked at? Is there a secret or leftover debug output in the diff?
 
-For large diffs (10+ changed files), delegate the audit to this plugin's
-`gate-auditor` agent (registered as `genesis:gate-auditor`) via the Agent tool
-and relay its report. Otherwise run inline:
-
-## The checks
-
-**G1 Registration** — `git status --porcelain` for untracked/new files (and
-new files in the diff against the default branch). Each must appear in
-`docs/registry/FILES.md`. List missing ones.
-
-**G2 Validation** — find the check command in CLAUDE.md (the command marked as
-the validation gate) and run it. Red output means G2 FAIL and the overall
-result is FAIL regardless of other gates. Never report overall pass on a red
-check command. Quote the failing output.
-
-**G3 Issue** — grep changed files for `TODO`, `FIXME`, `HACK`, `XXX` markers
-that do not reference an `ISS-` ID. Each is a G3 violation: it belongs in
-`docs/registry/ISSUES.md`.
-
-**G4 Doc-sync** — read the Doc-Sync Map table in CLAUDE.md. For each changed
-area, check whether the mapped doc was also modified (in the diff or working
-tree). Flag stale pairs.
-
-**G5 Landmine** — judgment check, not mechanical: did this session hit
-surprising behavior, a debugging detour, or an environment quirk? If yes and
-`docs/registry/LANDMINES.md` was not touched, flag it and draft the entry.
-
-**G6 Decision** — judgment check: did this work choose between real
-alternatives (library, pattern, schema)? If yes and DECISIONS.md was not
-touched, flag it and draft the entry.
-
-**G7 Session** — informational here (the Stop hook and `/genesis:close`
-enforce it): note whether SESSION_LOG.md has an entry covering this work.
-
-## Report format
-
-One line per gate: `G1 Registration  PASS` or `FAIL — <specifics with paths>`.
-Then an overall verdict. If anything failed, list the concrete fixes in order
-and offer to apply them. Fixes to registries are additive edits; never delete
-registry content to make a gate pass.
+Answer in at most six lines: what ran, passed or failed with the first real error, what is missing, what you skipped and why. Red is red, whatever the other points say. If this change did not cause it, say so and leave it. Offer the fixes; make only those that belong to this change.

@@ -1,72 +1,32 @@
 ---
 name: close
-description: The G7 session-close ritual for GENESIS projects. Runs a gate audit, appends the SESSION_LOG entry (what changed, repo state, next concrete step), and leaves the tree in a resumable state. Use when the user says close the session, wrap up, stopping here, done for today, when about to hit a usage limit, or when ending substantial work in a project with docs/registry/.
+description: Ends a working session so that the next one can start cold - the handoff, nothing half-committed, fixed issues removed. "now" when a usage limit is about to cut the session off, "phase" also prunes the project's memory. Use when the user stops for the day or asks to wrap up or close the session.
+argument-hint: "[now | phase]"
 ---
 
-# /genesis:close — End the Session Cleanly
+# Close the session
 
-The exit ritual. A session that ends without this destroys context the next
-session will pay to rebuild. Requires `docs/registry/` — if absent, just
-summarize the work normally and suggest `/genesis:init` for next time.
+1. **The tree.** Commit what is finished, if this project commits without asking. Leave what is not finished where it is and name it in the handoff. Do not repeat checks that have passed; a red one goes into the handoff as it is.
+2. **The handoff**, on top of `docs/registry/SESSION_LOG.md`, eight lines at most:
 
-**Git is detected, not assumed.** If `git rev-parse --is-inside-work-tree`
-fails, this is not a repo: skip every commit, branch, and tree-settling step
-below, and omit repo state from the handoff — record what changed and the next
-step only. The handoff is file-based and works without git.
+   ```
+   ## 2027-01-08 - The calculator counts, the texts are missing
+   **Next:** put the three texts from texts/en.json under the form in index.html (ROADMAP, phase 2).
+   Changed: page.js (new), index.html, style.css.
+   State: branch calculator, last commit 3e7beb8, 32 tests green, style.css not committed.
+   Look at first: the result line at 390 px, it was cut off once.
+   ```
 
-## Steps
+   One entry per session: if this one has an entry, rewrite it. Remove everything after the fifth.
+3. **The memory.** Done tasks are ticked, fixed issues go, and what was decided or learned in this conversation and stands in no file yet gets its entry.
+4. **Three lines to the user:** done, state, next.
 
-1. **Gate audit first.** Run the /genesis:gate-check checks. If G2 (validation)
-   is red: do not close over it. Either fix it now or register the failure as
-   an ISS-NNN and say explicitly that the tree is red and why. Never leave a
-   broken tree silently.
+**`now`:** a limit is close. Only step 2, from memory, without running or reading anything. Then stop.
 
-2. **Settle the tree** (git repos only — skip entirely without a repo).
-   Half-finished work is either completed, committed as a coherent WIP on a
-   branch, or reverted — never left ambiguous. Ask the user which, if it is
-   not obvious.
+**`phase`:** steps 1 to 4, then make the memory readable again, as one commit that one revert can undo:
+- Keep what would change what somebody does tomorrow. Replaced decisions, traps that are gone, finished phases and whatever a comment or a test in the code already tells go; git keeps them. Shorten the rest to the form in the rules.
+- Read the issues nobody has touched for a month to the user in one list, with your advice: do, drop or keep.
+- A trap that caught you twice becomes a rule in `CLAUDE.md` or a test. A rule that only got in the way: say so, and propose what to do with it.
+- Say what became of the sizes, and ask what people said about what they saw. The next phase depends on that, not on the old plan.
 
-3. **Append the SESSION_LOG.md entry** (newest on top):
-   - What was completed, with file paths.
-   - Repo state: branch, last commit hash, and the check command result.
-     Omit branch/commit when there is no git repo; still record the check result.
-   - The next concrete step — specific enough that a cold session can start
-     from it without re-reading the whole repo ("implement X in file Y per
-     ROADMAP phase N task M", not "continue").
-   - Anything in progress that should be reviewed first.
-   - Reference issues by ID only; bodies live in ISSUES.md.
-
-4. **Sync the roadmap.** Check off completed ROADMAP.md tasks and update the
-   status table if a phase boundary was crossed.
-
-5. **Clear the breadcrumb.** If `docs/registry/.session-snapshot.md` exists
-   (written automatically before a context compaction), delete it — a proper
-   handoff supersedes the mechanical snapshot, and leaving it would mislead the
-   next session into thinking work ended mid-task.
-
-6. **Close with the handoff summary** to the user: completed / repo state /
-   next step, in three short lines.
-
-The Stop hook (G7 guard) will stop blocking once SESSION_LOG.md is touched —
-this skill is the proper way to satisfy it.
-
-## Emergency close — about to hit a usage limit
-
-Claude Code does not expose the 5-hour or weekly rate-limit gauge to scripts,
-so there is no automatic trigger: **you are the sensor.** When `/usage` shows
-the cap approaching, interrupt the current work and run this skill immediately.
-A mid-task handoff beats a hard cutoff that strands the work with no record.
-
-In this mode, prioritize capture over polish — do not spend the remaining
-budget finishing or reverting:
-
-1. **Do not settle the tree.** Leave half-done work exactly where it is.
-   Instead, record precisely where it sits: which files are touched, what is
-   incomplete in each, and the single next action to resume — specific enough
-   that a cold session continues without re-deriving anything.
-2. **Append the SESSION_LOG entry** (what changed so far, repo state, the exact
-   next step, what is mid-flight and unreviewed). This is the only required
-   step. Skip the roadmap sync and gate audit if budget is tight — note any
-   red check command as an ISS-NNN rather than running it.
-3. **Stop.** Do not start anything new. The resume loader will replay this
-   handoff next session, after the limit resets, at near-zero context cost.
+Without `docs/registry/`, sum up the work in the same three lines and mention `/genesis:init`.

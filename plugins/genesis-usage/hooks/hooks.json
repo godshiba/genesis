@@ -5,9 +5,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/scripts/usage-sensor.sh",
-            "timeout": 10,
-            "statusMessage": "GENESIS usage sensor"
+            "command": "command -v python3 >/dev/null 2>&1 || exit 0; python3 -I \"${CLAUDE_PLUGIN_ROOT}/scripts/sensor.py\"",
+            "timeout": 10
           }
         ]
       }
@@ -17,9 +16,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/scripts/usage-sensor-midturn.sh",
-            "timeout": 10,
-            "statusMessage": "GENESIS usage sensor (mid-turn)"
+            "command": "[ \"${GENESIS_USAGE_MIDTURN:-off}\" = on ] || exit 0; command -v python3 >/dev/null 2>&1 || exit 0; python3 -I \"${CLAUDE_PLUGIN_ROOT}/scripts/sensor.py\"",
+            "timeout": 10
           }
         ]
       }

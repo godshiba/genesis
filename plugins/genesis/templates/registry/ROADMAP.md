@@ -1,38 +1,15 @@
-# ROADMAP.md — Phases and Gates
+# Roadmap
 
-The build plan and the resume point. Work proceeds phase by phase; a phase is
-complete only when its gate passes. Check off tasks as they land. The resume
-protocol points here: first unchecked task in the current phase is where work
-continues.
+Shown to people on {{YYYY-MM-DD}}: {{the smallest version worth showing}}. If time runs short, cut the scope, not the date.
 
-**Phase gate (every phase):** check command green + project launches +
-acceptance criteria below met.
+## Phase 1 - {{title}}
 
----
+Done when {{something that can be checked}}.
 
-## Status
+- [ ] {{task}}
 
-| Phase | Title | Status |
-|-------|-------|--------|
-| 0 | <scaffold> | not started |
-| 1 | <core> | not started |
-| 2 | <...> | not started |
+## Later
 
----
+Nothing here starts before people have seen the first version and asked for it.
 
-## Phase 0 — <title>
-
-**Goal:** One sentence.
-**Acceptance criteria:**
-- <criterion>
-
-**Tasks:**
-- [ ] <task>
-- [ ] <task>
-
-## Phase 1 — <title>
-
-**Goal:**
-**Acceptance criteria:**
-**Tasks:**
-- [ ] <task>
+- {{idea}}

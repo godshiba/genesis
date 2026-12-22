@@ -1,273 +1,156 @@
-# MASTER.md — The GENESIS Doctrine
+# MASTER.md - How GENESIS works, and why
 
-A project operating system for Claude Code, distilled from six real projects.
-This file is the concept. It is never copied into a project — projects get a
-tailored `CLAUDE.md` generated from `templates/` via the `/genesis:init` skill.
-
-Lineage and trade-off analysis of the six source files: [ANALYSIS.md](./ANALYSIS.md).
-
----
-
-## 1. The Doctrine
-
-**What isn't registered doesn't exist.**
-
-Every project that went well had one thing in common: structured registry files
-that made work visible, resumable, and honest. Every project that drifted lacked
-them. Style rules are taste; registries are infrastructure. A session that ends
-without updating the registries has silently destroyed context that the next
-session will pay to rebuild.
-
-Three corollaries:
-
-1. **Registries over memory.** Claude's conversation memory dies at session end.
-   Files in the repo do not. Anything worth remembering goes in a registry.
-2. **The map is the index.** Not finding something in the file map is a signal
-   to add it after you find it — never a signal to grep blindly forever.
-3. **Docs are not aspirational.** If reality differs from a spec, fix one or the
-   other in the same commit. A wrong doc is worse than no doc.
+What Claude follows in a project is one page:
+[templates/rules/genesis.md](./templates/rules/genesis.md). This file explains
+how that page, the project's memory, the hooks and the commands work together.
+What was measured, and what was wrong with version 1, is in
+[ANALYSIS.md](./ANALYSIS.md).
 
 ---
 
-## 2. The Three Layers
+## 1. The doctrine
 
+**What isn't written down doesn't exist.** A session ends and takes everything
+it knew with it. What has to survive goes into a file in the repository.
+
+**The best place is where nobody can miss it.** A trap or a choice that has a place
+in the code gets a comment there. In a project half a year old, Claude found the
+reasons for five of six traps and choices, drawn at random, in the code alone. What it
+could not find there was what came next. So the handoff and the roadmap are the heart
+of the memory, and the rest of it is for what has no place in the code.
+
+**What nobody can read doesn't exist either.** Memory that only grows protects
+nobody: after half a year the decisions of one project filled 257,000
+characters. So an entry is a few lines long, and every kind of entry has a
+reason to leave. Git keeps what left.
+
+**Spend where a mistake is expensive, stop where nobody would notice.** The same
+care for a button colour and for a payment wastes the first and starves the
+second.
+
+---
+
+## 2. Where each thing lives
+
+| Place | What it holds | Why there |
+|---|---|---|
+| `CLAUDE.md` | what is special about this project: commands, a map, its own rules | Every session and most agents load it, so it stays at about 60 lines. It is yours: GENESIS writes it once |
+| `.claude/rules/genesis.md` | how to work, the same in every project | Loaded just as often. It belongs to the plugin, so an update replaces this file and never touches yours |
+| `docs/registry/` | the memory | Read when it is needed. The start of a session gets only the top of it |
+| three hooks | what has to happen without anybody thinking of it | They run by themselves, so they must be right |
+| the commands | work that has steps | They cost nothing until somebody calls them |
+| one agent, the critic | eyes that did not watch the work being made | It starts without the author's opinion |
+
+---
+
+## 3. One loop
+
+```text
+/genesis:init          one round of questions: CLAUDE.md, the rules, a roadmap with a date
+      |
+session starts         hook: the last handoff, what happened since, the next task
+      |
+a request ----------+- a small edit      do it, look at it once, done
+      |             +- a feature         "done when", build it, check what it touches
+      |             +- a big job         /genesis:brief cuts it: the base alone, then
+      |                                  agents side by side, then join them and look
+      |
+people will see it?    look at it, one critic, one pass of fixes, stop
+      |
+a commit               hook: stops it once if a script can see something missing
+      |
+/genesis:close         the next step on top of the handoff; what is done leaves the memory
+      |
+a phase ends           people see it. /genesis:close phase makes the memory readable
+                       again, and what people said decides what comes next
 ```
-LAYER 1 — DOCTRINE      this file (ships with the plugin), plus the user's
-                        global ~/.claude/CLAUDE.md.
-                        Universal rules. Never copied, only referenced.
 
-LAYER 2 — TEMPLATES     templates/ in the plugin:
-                        CLAUDE.template.md + registry/ skeletons.
-                        Copied and tailored once per project by /genesis:init.
-
-LAYER 3 — AUTOMATION    the plugin's skills, agents, and hooks.
-                        /genesis:init — prep protocol (greenfield or retrofit)
-                        /genesis:docs — doc curation: inventory, absorb,
-                          reorganize existing documentation (approval-gated)
-                        /genesis:status — one-screen project dashboard
-                        /genesis:gate-check, :close, :landmine, :decision,
-                          :issue, :learn — the daily habit loop
-                        gate-auditor, genesis-architect, doc-curator —
-                          delegable agents
-                        hooks — G7 guard (blocks) + session-resume loader +
-                          pre-compaction snapshot, G1/G3 nudges,
-                          G2 commit reminder + config guard
-```
-
-The split matters: doctrine changes rarely, templates evolve as you learn,
-and each project's generated kit diverges freely without polluting the source.
-Improvements discovered inside a project flow back up via `/genesis:learn`:
-project-level lessons land in that project's CLAUDE.md; system-level lessons
-become changes to the plugin's templates (a PR to the plugin repo, or direct
-edits if you maintain a fork), and every later project inherits them.
+The date at the top of the roadmap holds the loop together. It turns "one more
+round" into a decision: does this help somebody by then, or does it go on the
+"later" list?
 
 ---
 
-## 3. The Seven Hard Gates
+## 4. The seven gates
 
-Non-negotiable. They appear in every generated `CLAUDE.md`. "Done" means all
-gates passed, not "the code seems to work."
+They say when work is done. A small edit is done when somebody has looked at it.
 
-| # | Gate | Rule |
-|---|------|------|
-| G1 | Registration | Every new file gets a row in `docs/registry/FILES.md` before the task is done. Unregistered files are invisible. |
-| G2 | Validation | Run the project's check command after every change. Never proceed on red. Never disable a test to ship. |
-| G3 | Issue | Every bug, deferral, or known limitation becomes `ISS-NNN` in `docs/registry/ISSUES.md`. No silent TODO comments. |
-| G4 | Doc-sync | The doc-sync map in the project CLAUDE.md says change X means update doc Y. Same commit. They must not drift. |
-| G5 | Landmine | Every gotcha discovered the hard way goes in `docs/registry/LANDMINES.md` immediately, while the pain is fresh. |
-| G6 | Decision | Every non-obvious choice (and the rejected alternatives) is appended to `docs/registry/DECISIONS.md`. Append-only. |
-| G7 | Session | Before ending work: append to `docs/registry/SESSION_LOG.md` — what changed, repo state, next concrete step. |
+| Gate | True when | Who checks |
+|---|---|---|
+| **G1 Map** | a new part of the project has a row on the map | the commit hook |
+| **G2 Checked** | the tests that cover the change pass, a changed screen was looked at, nothing was switched off to get there | Claude; the hook sees a skipped test and a disabled rule |
+| **G3 Issues** | what stays undone is an entry, not a TODO | the commit hook |
+| **G4 Documents** | none of them says something untrue | the hook sees the name of a file that is gone; the rest is judgement |
+| **G5 Landmines** | what cost time is written down, in a comment at that place if there is one | judgement |
+| **G6 Decisions** | a choice is written down with what lost and why | judgement |
+| **G7 Handoff** | the next step stands on top of the log | the end of the session |
 
-Why hard gates and not guidelines: a guideline competes with momentum and loses.
-A gate is checked mechanically at the end of every task. The cost is thirty
-seconds per gate; the payoff is that any session — or any other agent — can pick
-up the project cold.
-
-Each gate gets the strongest enforcement its nature allows — three classes:
-
-- **Mechanical and generic** — enforced by hooks, project-agnostic shell
-  checks. G7 blocks (a turn that changed code cannot end without a session-log
-  touch), G1 and G3 nudge the model the moment a violation appears, G2 injects
-  its obligation right before any git commit.
-- **Mechanical but project-specific** — enforced by skills, which can read the
-  project's CLAUDE.md. G2's actual run (the check command differs per project)
-  and G4's doc-sync map audit live in `/genesis:gate-check` and
-  `/genesis:close`, which refuse to report clean over a red check command.
-- **Judgment calls** — G5 and G6 cannot be detected by grep; the gate-check
-  skill and gate-auditor agent probe for them ("did this work choose between
-  alternatives?") and flag probable misses rather than pretending certainty.
-
-All hooks fail open: outside a GENESIS project (no `docs/registry/`), or on a
-machine missing git or python3, they are silent. The plugin is a shell over
-Claude Code's existing architecture, never a replacement for it.
-
-### The conduct layer
-
-Gates govern artifacts; they say nothing about how to behave while producing
-them. Every generated CLAUDE.md therefore carries a four-rule Conduct section
-(derived from Karpathy's LLM-pitfall guidelines, adapted to the gates):
-surface assumptions before coding (an assumption that shaped the approach is a
-G6 decision), simplicity first, surgical diffs (every changed line traces to
-the request — which is what keeps G4 honest), and goal-driven steps (each task
-names its verify check up front — G2 as behavior). Gates catch what conduct
-misses; conduct prevents what gates would catch.
+Judgement stays judgement. A script that guesses whether something was "a
+decision" would be wrong often enough to be switched off, and then it would no
+longer catch what it can see.
 
 ---
 
-## 4. The Registry System
+## 5. When a hook may speak
 
-Lives at `docs/registry/` in every project. Six files, one concern each:
+Version 1 had seven hooks. Tried in eleven everyday situations, they were wrong
+in ten: silent after a day of unlogged commits, loud after a simple question. An
+alarm like that teaches everybody to ignore alarms. So a hook has to pass three
+questions:
 
-| File | Question it answers | Discipline |
-|------|--------------------|------------|
-| `FILES.md` | Where does everything live? | One row per concept/file. Add the row when you add the file. |
-| `ISSUES.md` | What is broken, deferred, or limited? | Sequential `ISS-NNN`, severity-tagged, with investigation paths. Resolved entries move to a Resolved section, never deleted. |
-| `DECISIONS.md` | Why is it built this way? | Append-only. Decision, context, alternatives rejected, date. |
-| `LANDMINES.md` | What will trip the next session up? | Inverted behavior, false assumptions, magic constants, ordering traps. The most valuable file in the system. |
-| `SESSION_LOG.md` | What happened, when, and what is next? | Newest on top. Concrete: file paths, what, why. Reference issues by ID, never inline their bodies. |
-| `ROADMAP.md` | What phase are we in and what is the gate? | Phases with acceptance criteria. Resume protocol: read this first, find the first unchecked task. |
+1. **Is it right?** It looks at the lines a commit adds, not at whole files or
+   single edits, and it says nothing about what it can only guess.
+2. **Does it reach the one who can act?** Claude can fix a commit. Only the user
+   knows whether they are about to leave, so the reminder about the handoff goes
+   to the user.
+3. **Does it speak once?** A commit is stopped one time. If what it found is
+   right as it is, the same commit goes through, and the next ones are not asked
+   about it again.
 
-Source-of-truth precedence when registries and code disagree:
-design/spec files say *what to build*, runbooks say *how to operate*,
-`CLAUDE.md` says *how to work*, and the code says *what currently is*.
-Conflicts are G4 violations — fix in the same commit.
-
----
-
-## 5. The Prep Protocol
-
-What `/genesis:init` executes before any code exists. Five steps, in order.
-Skipping a step is how projects inherit unexamined assumptions.
-
-### Step 1 — Interrogate
-Force the questions most projects never ask out loud: purpose in one sentence,
-the single user it serves, hard constraints (platform, offline, budget, privacy),
-success criteria, and — mandatory — **out of scope**. Naming non-goals is the
-cheapest drift prevention that exists. Every generated CLAUDE.md ends with an
-"Out of Scope" section.
-
-### Step 2 — Investigate
-Before choosing anything: what already exists (prior art, libraries, the user's
-own past projects), what the riskiest unknown is, and what the smallest
-experiment to kill that risk would be. Output: a short list of risks with a
-spike plan for the top one. Brainstorm wide here, commit narrow.
-
-### Step 3 — Architect
-Produce the dependency graph as a contract, not a diagram. Rules of thumb that
-held across all six projects:
-
-- **Pure core, impure shell.** Parsers, reducers, codecs as pure functions with
-  zero I/O — testable by passing values. I/O lives at the edges.
-- **Layers import downward only.** Crossing layers is a smell; extract or relocate.
-- **One trust boundary, named explicitly.** (IPC bridge, XPC, API edge.) Nothing
-  else crosses processes.
-- **Specific knowledge quarantined.** Machine/vendor/locale-specific constants
-  live in named files, never scattered.
-- **State has one source of truth** and one mutation pathway.
-
-### Step 4 — Phase
-Break the build into phases with explicit gates: "tsc + build pass, dev launches,
-acceptance criteria met." One phase per branch, squash-merged, tagged. The
-roadmap is the resume protocol.
-
-### Step 5 — Generate
-Emit the tailored kit: `CLAUDE.md` from the template with every slot filled,
-`docs/registry/` seeded with real initial content (the architecture decisions
-from Step 3 become the first DECISIONS.md entries; the risks from Step 2 become
-the first ISSUES.md entries).
+Three were left: the start of a session, a commit, the end of the work. All of
+them are silent outside a project with `docs/registry/`, without Python, and on
+any error of their own.
 
 ---
 
-## 6. Context Economy
+## 6. Agents and the memory
 
-Claude's context window is the scarcest resource in the system.
+Two rules join the two halves of the system.
 
-- On session start: read the project `CLAUDE.md`, the registry index, and only
-  the files you will edit. Do not read the entire source tree.
-- Read one pattern example, apply to all — sibling modules are intentionally
-  identical, that is what the conventions buy.
-- The project CLAUDE.md stays under ~150 lines. Deep content links out.
-  A 20KB CLAUDE.md is a tax on every single session.
-- Avoid the last 20% of the context window for multi-file work.
+**The cut comes first.** Agents that run for hours are rarely stuck; they were
+handed several jobs in one. One agent gets one result, the base goes first and
+alone, and a brief holds what the agent cannot know. The craft is in
+[/genesis:brief](./skills/brief/SKILL.md), which loads when it is needed. It is
+not on the page of rules, because every agent would carry it through each of its
+steps without ever using it.
 
----
-
-## 7. Delegation and Parallelism
-
-Default to delegation when work splits cleanly; direct work when it does not.
-
-Delegate when: a phase has 3+ independent files in different domains; a pure
-component can be built against a locked interface; tests can be written in
-parallel with implementation against the same locked interface.
-
-Do not delegate when: the component is small and tightly coupled to surrounding
-code; every file depends on every other; you cannot write a self-contained
-brief without rereading half the repo (then the agent cannot work from it either).
-
-The pattern that worked: lock interface contracts first in a sync step, then
-spawn N agents with disjoint file scopes, explicit doc citations, a named test
-framework, a required build/test run, and a required structured report. Then
-integrate and reconcile drift.
-
-Two economies make delegation pay. **Small batches**: split a large task into
-the smallest independently shippable units, do them one batch at a time, and
-update SESSION_LOG between batches — so a cutoff loses at most one batch, never
-the whole task. **Context preserved**: read-heavy work (searching the tree,
-surveying prior art, multi-file audits, distinct-perspective reviews) is the
-first thing to delegate — a subagent burns its own window on the reading and
-returns only the conclusion, keeping the main window free for the work that
-needs the accumulated context. Prioritize batches by dependency then risk: do
-what unblocks the most, and what is riskiest to discover late, first.
+**Agents read the memory and do not write into it.** They return the lines, and
+the session that leads adds them. In a project where every agent wrote its own
+entries, none of 16 merges was clean, and 63% of the files in conflict were
+registries.
 
 ---
 
-## 8. Session Continuity and Limits
+## 7. What is deliberately not here
 
-- Near the end of a long session, stop starting multi-step work. Land the
-  current commit cleanly, update SESSION_LOG and ISSUES, and state: what was
-  completed, repo state, the next concrete step, and anything needing review.
-- Never leave a broken tree or half-finished commit hoping to come back.
-  Complete it or revert it.
-- Resume protocol: SESSION_LOG.md (most recent entry) then ROADMAP.md (first
-  unchecked task). That pair is the whole handoff — and the session-resume
-  hook injects it automatically at session start, so the loop closes without
-  relying on anyone remembering to read.
-
-Two cutoffs end a session, and the loop covers both:
-
-- **The context window fills** and Claude Code compacts the conversation into a
-  lossy summary. The PreCompact hook writes a mechanical repo-state breadcrumb
-  to `docs/registry/.session-snapshot.md` first, so nothing about the working
-  tree is lost across the boundary; the resume hook surfaces it, and
-  `/genesis:close` deletes it once a real handoff supersedes it. Automatic.
-- **The usage cap (5-hour or weekly) is hit** and Claude Code stops abruptly.
-  That gauge is not exposed to hooks, so there is no automatic trigger — you
-  are the sensor: watch `/usage`, and when the cap nears, interrupt and run
-  `/genesis:close` in its emergency mode (capture mid-task state, do not settle
-  the tree, stop). A mid-task handoff beats a hard cutoff with no record.
+- **A hook after every edit.** Half-finished work always looks wrong.
+- **A map of every file.** `git ls-files` knows better. The map says what a
+  folder's name does not.
+- **A snapshot before the context is compacted.** It repeated `git status` and
+  went stale. The start of a session looks at the tree as it is.
+- **An agent that audits the gates.** A script does it in a tenth of a second.
+- **Issues copied to GitHub.** Say "and open it on GitHub" when you want one.
+- **Marks out of ten.** A critic always finds something, so a mark never ends
+  the work.
 
 ---
 
-## 9. Unattended Operation
+## 8. Changing it
 
-When running with reduced permission prompts, trust comes with bright lines.
-Will: push after every successful commit (no force), keep registries current.
-Will not: force-push or rewrite remote history, run sudo, hard-reset or
-`git clean -f`, touch files outside the project, make unapproved outbound
-network calls, delete files it did not create without checking, or bypass
-failing tests. When in doubt: stop, log the blocker in SESSION_LOG, wait.
+The page of rules in your project is yours to edit, and `CLAUDE.md` wins over it
+anyway. An update shows the differences before it replaces an edited page.
 
----
-
-## 10. Evolving This System
-
-This system is designed to be modified — that is the point of Layer 2.
-
-- A rule that a project repeatedly violates is wrong for that project: record
-  the deviation in DECISIONS.md, and if it recurs across projects, change the
-  template here.
-- After each project ships, do a five-minute autopsy: which registry earned its
-  keep, which gate was friction without payoff, what new landmine category
-  appeared. Fold the answer into `templates/`.
-- ANALYSIS.md is the precedent record. When unsure whether an idea belongs in
-  the doctrine, check whether one of the six sources already tried it.
+A rule that only gets in the way is wrong for that project: take it out. If it is
+wrong for everybody, [say so](https://github.com/godshiba/genesis/issues/new/choose).
+Before you add a rule, find the mistake it would have prevented. Before you add a
+hook, run it through the three questions above.

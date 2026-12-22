@@ -1,5 +1,83 @@
 # Changelog
 
+## 2.0.0 — 2026-12-22
+
+One way of working instead of a set of registries with alarms. Version 1 was
+audited first; what was wrong with it, and what version 2 is worth, is in
+[ANALYSIS.md](./plugins/genesis/ANALYSIS.md).
+
+**To move a project:** `/plugin marketplace update godshiba`, a new session, then
+`/genesis:init`. It shows what goes, asks once and makes one commit that one revert
+undoes. Until then the new hooks work with the old files.
+
+Security:
+
+- **Version 1 ran Python files of the folder a session was opened in.** Its hooks
+  started Python in a way that loads a `json.py` lying there instead of Python's own.
+  Opening somebody else's repository was enough, whether or not it used GENESIS. The
+  status line and the sensors of `genesis-usage` up to 1.2.0 did the same. Python is
+  started isolated now. **Update even if you do not want to move a project yet**, and
+  run `/genesis-usage:setup` once if you use that plugin.
+
+Fixed:
+
+- **The last handoff now reaches Claude.** The hook at the start of a session and
+  the reminder before a commit printed their text in a form Claude Code ignores.
+- **Ten everyday false alarms and silences**: a block right after setup, a block
+  after a plain question, silence after a day of commits, silence in a subfolder,
+  complaints about old TODOs and about the word "TODO" in a text, and more.
+- `warn` told nobody; now it tells Claude.
+- The handoff was cut after 900 characters, usually before its next step.
+- Examples in a fresh registry were read as entries.
+
+Added:
+
+- **The page of rules**, `.claude/rules/genesis.md`: how much work a task deserves,
+  how to check it, when to stop, when to use agents. It replaces the general half of
+  the old `CLAUDE.md`, and updates replace it without touching your file.
+- **From `genesis-pace`**, which is part of GENESIS now: `/genesis:brief` (cuts a big
+  job for agents, with a model and an effort for each piece), `/genesis:deep`,
+  `/genesis:shot`, `/genesis:second-round` and the `critic` agent. Whoever has
+  `genesis-pace` installed is moved to `genesis` by the marketplace.
+- **A date to show the project to people**, on top of the roadmap and in every
+  session.
+- `/genesis:close phase` prunes the memory, `/genesis:close now` writes the handoff
+  before a limit.
+- `/genesis:init global` installs the rules for every project, `remove` takes them
+  out.
+- `GENESIS_G4`: a document that names a file which is gone.
+
+Changed:
+
+- **Three hooks instead of seven.** The start of a session, a commit, the end of the
+  work. A commit is stopped once with everything that is missing, and goes through
+  the second time. Nothing speaks after single edits any more.
+- **Entries are short and get removed.** Every kind has a size and a reason to go;
+  git keeps the rest. `FILES.md` became a map in `CLAUDE.md`, one row for each part
+  of the project.
+- **Agents no longer write into the registries.** They return their lines.
+- `/genesis:status` and the first half of `/genesis:gate-check` are a script and
+  answer at once.
+- `GENESIS_G7=on` tells you once about a missing handoff. `block` is the old
+  behaviour, made to work.
+
+What replaced what:
+
+| Version 1 | Version 2 |
+|---|---|
+| `/genesis:decision`, `/genesis:landmine`, `/genesis:issue` | `/genesis:note`; usually Claude writes the entry by itself |
+| `/genesis:learn` | `/genesis:close phase` |
+| `/genesis-pace:setup` | `/genesis:init global` |
+| `/genesis-pace:brief`, `deep`, `shot`, `second-round` | the same names under `/genesis:` |
+| agents `gate-auditor`, `genesis-architect`, `doc-curator` | the script behind `/genesis:gate-check`, a step of `/genesis:init`, a part of `/genesis:docs` |
+| `docs/registry/FILES.md` | the map in `CLAUDE.md` |
+| `docs/registry/.session-snapshot.md`, `GENESIS_PRECOMPACT` | gone: the start of a session reads the tree itself |
+| `GENESIS_GITHUB` | gone: ask for "and open it on GitHub" |
+
+`genesis-usage` has a
+[changelog of its own](./plugins/genesis-usage/CHANGELOG.md): 1.3.0 comes with this
+release and needs `/genesis-usage:setup` once more.
+
 ## 1.7.1 — 2026-06-15
 
 Fixed:

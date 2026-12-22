@@ -1,37 +1,14 @@
 {
+  "description": "GENESIS speaks three times: at the start of a session, before a commit that is missing something, and once when a session ends without a handoff.",
   "hooks": {
     "SessionStart": [
       {
+        "matcher": "startup|clear",
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/scripts/g7-session-resume.sh",
-            "timeout": 10,
-            "statusMessage": "GENESIS G7 resume loader"
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/scripts/g7-session-guard.sh",
-            "timeout": 15,
-            "statusMessage": "GENESIS G7 session gate"
-          }
-        ]
-      }
-    ],
-    "PreCompact": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/scripts/g7-precompact-snapshot.sh",
-            "timeout": 10,
-            "statusMessage": "GENESIS G7 pre-compaction snapshot"
+            "command": "command -v python3 >/dev/null 2>&1 || exit 0; python3 -I \"${CLAUDE_PLUGIN_ROOT}/scripts/genesis.py\" load",
+            "timeout": 10
           }
         ]
       }
@@ -42,39 +19,20 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/scripts/g2-commit-reminder.sh",
-            "timeout": 10,
-            "statusMessage": "GENESIS G2 validation reminder"
+            "if": "Bash(git *)",
+            "command": "command -v python3 >/dev/null 2>&1 || exit 0; python3 -I \"${CLAUDE_PLUGIN_ROOT}/scripts/genesis.py\" commit",
+            "timeout": 10
           }
         ]
       }
     ],
-    "PostToolUse": [
+    "Stop": [
       {
-        "matcher": "Write",
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/scripts/g1-registration-nudge.sh",
-            "timeout": 10,
-            "statusMessage": "GENESIS G1 registration check"
-          }
-        ]
-      },
-      {
-        "matcher": "Write|Edit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/scripts/g3-todo-nudge.sh",
-            "timeout": 10,
-            "statusMessage": "GENESIS G3 issue check"
-          },
-          {
-            "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/scripts/g2-config-guard.sh",
-            "timeout": 10,
-            "statusMessage": "GENESIS G2 config guard"
+            "command": "command -v python3 >/dev/null 2>&1 || exit 0; python3 -I \"${CLAUDE_PLUGIN_ROOT}/scripts/genesis.py\" stop",
+            "timeout": 10
           }
         ]
       }

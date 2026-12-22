@@ -4,100 +4,38 @@
 
 # GENESIS
 
-Claude Code 的项目操作系统。唯一信条：**未登记的事物不存在。**
+**一个 Claude Code 插件，适合要做上好几周的项目。**
+它让 Claude 按一套固定的方式工作：会话之间该记住什么，一个任务值得花多少功夫，
+怎么把它拆给多个代理，以及什么时候该收手。
 
-GENESIS 给项目一份比任何单个会话都长寿的永久记忆，用一组机械门禁——而非感觉
-——来定义“完成”，并把这些门禁接进 Claude Code 的钩子，让纪律自己运转，哪怕
-*你*忘了它。它是 Claude Code 现有架构之上的一层薄壳，不替代其中任何部分：在
-没有接入 GENESIS 的项目里，它完全沉默。
+你只需要回答一轮问题。从那以后：
 
-提炼自六个真实上线的项目（证据记录见
-[ANALYSIS.md](./plugins/genesis/ANALYSIS.md)）；完整信条见
-[MASTER.md](./plugins/genesis/MASTER.md)；端到端的实际示例见
-[EXAMPLES.md](./EXAMPLES.md)。
-
----
-
-## 目录
-
-- [为什么需要 GENESIS](#为什么需要-genesis) — 它解决的三个问题
-- [整体模型](#整体模型四个机制一个闭环) — 各部分如何组合
-- [安装与设置](#安装与设置)
-- [它如何运作，端到端](#它如何运作端到端) — 协同，谁调用谁
-- [各组件详解](#各组件详解)
-  - [六个登记簿](#六个登记簿) · [七道门禁](#七道门禁) ·
-    [斜杠命令](#斜杠命令技能) · [代理](#代理) · [钩子](#钩子) ·
-    [行为层](#行为层)
-- [配置与控制](#配置与控制)
-- [它影响什么，不影响什么](#它影响什么不影响什么)
-- [配套：genesis-usage](#配套genesis-usage)
-- [配套：genesis-pace](#配套genesis-pace)
-- [仓库地图](#仓库地图) — 浏览源码
-- [演进 GENESIS](#演进-genesis) · [许可证](#许可证)
+- 每个会话都从上一个停下的地方接着做；
+- 大任务先拆分，再启动代理，每一块都配上合适的模型和推理强度；
+- 要给人看的东西，会先实际看一遍效果，
+  再由一个没参与过的评审读一次，然后就算完成；
+- 如果提交里留下了没有对应问题记录的 TODO、被跳过的测试，
+  或者提到已删除文件的文档，这次提交会被拦下一次。
 
 ---
 
-## 为什么需要 GENESIS
+## 你用得上它吗？
 
-每个多会话项目都要缴三种税。GENESIS 的存在，就是为了不再缴。
+| 用得上 | 用不上 |
+|---|---|
+| 项目要做好几周，没有哪个会话能看到全貌 | 几天就能做完 |
+| 你会让几个代理同时干活 | 一个会话全包了 |
+| 决策会丢，有人会把本来就该那样的东西“修好” | 该知道的 `CLAUDE.md` 里都有 |
+| 活儿总也干不完：再改一轮，再查一遍 | |
 
-**1. 失忆。** 每个 Claude Code 会话都从空白开始。那个知道你为什么选 SQLite、
-知道哪个 API 的文档在撒谎、知道下一步是什么的模型 — 会话一结束就消失。下一个
-会话重读代码树、重新推导决策、重新踩同样的地雷。*GENESIS 的解法：* 项目知识
-存放在仓库文件（登记簿）里，没有任何会话边界能抹去它，而下一个会话会在你打第
-一个字之前自动加载上次的交接。
-
-**2. 漂移。** 一个没有检验过范围、架构和“完成”标准就开工的项目，会慢慢变成
-没人决定要做的东西。*GENESIS 的解法：* 准备协议在写代码之前就逼你回答没人问
-出口的问题——目的、硬性约束、以及至少三条明确的“不做什么”——并把架构记成契约，
-而不是感觉。
-
-**3. 两种中断。** 会话有两种结束方式，都会丢上下文：上下文窗口被填满，Claude
-Code 把对话压缩成摘要；或者撞上用量上限，它突然停下。*GENESIS 的解法：* 压缩
-前的钩子在摘要之前给工作树拍快照，而 `/genesis:close`（手动，或由配套传感器
-触发）在上限到来前写下真正的交接——这样无论哪种情况，下一个会话都是续接，而
-不是重来。
-
-贯穿始终的一点：**靠记忆维系的纪律会崩，写进文件和钩子的纪律不会。**
+在小项目上，只用 Claude Code 更快也更便宜。我们测过：
+[看数据](#它的代价)。
 
 ---
 
-## 整体模型：四个机制，一个闭环
+## 开始使用
 
-GENESIS 是四类东西，作为一个闭环协同运转：
-
-```text
-登记簿 — 记忆。docs/registry/ 里的六个 md 文件，存着每个决策、地雷、
-        问题和交接。唯一的真相来源。
-   ▲ 读 / 写                              ▲ 读 / 写
-技能 — 动词。                         钩子 — 免疫系统。
-   你（或 Claude）运行的斜杠命令，         在 Claude Code 事件上自动触发的
-   用来读取和更新登记簿：init、            shell 脚本：提醒、阻断、快照、
-   close、decision……                     恢复 — 无需吩咐。
-   │ 把繁重的阅读委派出去
-   ▼
-代理 — 研究员。技能把大块阅读工作交给的只读子代理，
-   好让主上下文窗口保持空闲。
-```
-
-- **登记簿**是*状态*——项目知道什么。（[详解](#六个登记簿)）
-- **技能**是人或 Claude 调用的*操作*。（[详解](#斜杠命令技能)）
-- **代理**是*被委派的分析师*——技能把繁重的阅读（遍历代码树、审计大 diff）交给
-  子代理，它烧自己的上下文，只回传结论。（[详解](#代理)）
-- **钩子**是*机械执行*——它们在 Claude Code 自己的事件上触发（会话启动、回合
-  结束、提交前、写入后），所以哪怕没人记得，规则照样生效。（[详解](#钩子)）
-
-为什么是四个而不是一个：每道门禁都获得*其性质所允许的最强执行方式*。脚本能查
-的规则成为钩子。需要项目检查命令的规则成为技能。判断题成为代理的提示词。没有
-任何东西停留为口号。
-
----
-
-## 安装与设置
-
-### 1 — 安装插件
-
-请逐条执行（这是两条独立的命令 — 粘贴成一行会导致 URL 解析失败）：
+下面的命令请逐条执行：
 
 ```text
 /plugin marketplace add godshiba/genesis
@@ -107,357 +45,243 @@ GENESIS 是四类东西，作为一个闭环协同运转：
 /plugin install genesis@godshiba
 ```
 
-可选：再装上配套的用量传感器（见 [genesis-usage](#配套genesis-usage)）：
-
-```text
-/plugin install genesis-usage@godshiba
-```
-
-同样可选：一套规则，决定一个任务值得下多少功夫（见
-[genesis-pace](#配套genesis-pace)）：
-
-```text
-/plugin install genesis-pace@godshiba
-```
-
-### 2 — 初始化项目
-
-在任意项目中（新项目或已有仓库）：
+然后在你的项目里运行，新项目、老项目都行：
 
 ```text
 /genesis:init
 ```
 
-它就**项目本身**采访你——目的、硬性约束、成功标准、至少三条“不做什么”，以及
-项目是要测试还是靠 typecheck/lint。它**不会**让你挑选门禁：没有设置窗口，七道
-全部默认开启。在已有仓库里，它读取 manifest、git 历史和现有的设计规格，而不是
-发问。输出是一份量身定制的 `CLAUDE.md` 加上 `docs/registry/`。设置到此为止——
-门禁从这一刻起开始执行，下一个会话会自动从上次交接处续接。
+它会先读一遍现有内容，最多问四个问题，每个都附上建议，然后写出几个简短的文件。
+其中一个要放进 `.claude/`，Claude Code 会请你批准。
+之后新开一个会话，照常工作就好，没有什么需要背下来。
 
-### 3 — 调节或关闭门禁（可选）
-
-每道门禁默认开启。最简单的改法是 **`/genesis:config`**——交互式逐一过一遍每道
-门禁，显示当前取值，让你设成 `on` / `warn` / `off`，并替你写好 `settings.json`。
-想手动改？见 [配置与控制](#配置与控制)。
+如果提示找不到命令，运行 `/reload-plugins`。
+钩子需要 Python 3，没有的话它们不会出声。
 
 ---
 
-## 它如何运作，端到端
+## 会有什么变化
 
-这就是协同——同一批登记簿，在项目的一生中被技能、代理和钩子触碰。跟着一个项目走：
+| 你 | 会发生什么 |
+|---|---|
+| 打开一个会话 | Claude 已经拿到上次的交接记录、之后的提交、下一个任务，以及离给人看还剩几天 |
+| 要求一处小改动 | 改完，看一眼效果。没有计划，没有笔记，不动用代理 |
+| 用一句话提一件大事 | Claude 根据项目把它补全：给谁用，做到什么程度算完，哪些保持原样 |
+| 交给它一个需要多个代理的任务 | 它先给你看拆分方案：分成哪几块，谁来做，你能看到什么成果 |
+| 要求做得“更好” | 一个想法贯穿始终，评审一次，修改一轮，再用一句话说明还有哪里不够好 |
+| 提交 | 钩子检查你即将提交的那些行。缺了什么，它会说一次；第二次提交就会放行 |
+| 离开 | `/genesis:close` 用八行写下下一步。如果一个会话里有了三次提交却没有交接记录，你会收到提醒，仅此一次 |
 
-**① 准备 — `/genesis:init`。** 技能执行五步（采访、调查、架构、分阶段、生成）。
-对非平凡项目，它把架构这一步*委派*给 **`genesis-architect`** 代理，后者回传
-“依赖图即契约”和决策条目。技能写出 `CLAUDE.md` 并播种 `docs/registry/`：架构
-选择落入 `DECISIONS.md`，风险落入 `ISSUES.md`，阶段落入 `ROADMAP.md`。项目从此
-有了记忆。
+同一个要求做了两遍：“把这个页面做得更好，做到完美”。
 
-**② 构建 — 钩子加捕获技能，持续进行。** 当 Claude 写代码时，钩子自动触发，无需
-命令：
-- 创建了不在 `FILES.md` 里的文件 → **g1** 提醒登记（G1）；
-- 写了没有问题 id 的 `TODO`/`FIXME` → **g3** 提醒立项（G3）；
-- 改了 eslint/vitest 配置 → **g2-config-guard** 提醒修代码胜过放水门禁（G2/G6）；
-- 运行 `git commit` → **g2-commit-reminder** 注入“检查命令绿了吗？”（G2）。
+![一家小型示例商店的首页，分别由单独的 Claude Code 和加上 GENESIS 的 Claude Code 改进](./assets/same-request.png)
 
-  而当有东西值得留存，五秒钟的捕获技能就把它直接写进登记簿：`/genesis:landmine`、
-  `/genesis:decision`、`/genesis:issue`。`/genesis:status` 随时打印一屏看板。
+*单独使用：100 秒，$0.55；加上 GENESIS：358 秒，$1.65。
+在后一个页面上，你可以借一盏灯笼，提着它一路往下走。*
+示例项目的更多内容和真实文件，见 [EXAMPLES.md](./EXAMPLES.md)。
 
-**③ 验证 — `/genesis:gate-check`。** 提交前，这个技能审计全部七道门禁并报告
-通过/失败。对大 diff（10+ 文件）它*委派*给 **`gate-auditor`** 代理，由其读取
-diff 和登记簿并回传结构化报告——让主窗口保持空闲。它从不静默修复：报告，然后
-提议。
+---
 
-**④ 收尾 — `/genesis:close`。** 退出仪式：审计、把工作树安顿好、把交接写进
-`SESSION_LOG.md`（改了什么、仓库状态、下一个具体步骤）。正是这条记录满足了
-Stop 钩子 **g7-session-guard**，否则它会*阻断*一个改了代码却没写交接的回合结束。
-close 是解除阻断的正确方式。
-
-**⑤ 挺过中断 — 自动。** 如果上下文窗口在工作中途填满，**g7-precompact-snapshot**
-钩子会在 Claude Code 压缩前把工作树状态的痕迹写进 `.session-snapshot.md`。如果
-逼近用量上限，配套传感器会让你（或让 Claude）先运行 `/genesis:close`。
-
-**⑥ 恢复 — 自动，零冷启动。** 下一个会话里，**g7-session-resume** 钩子
-（SessionStart）读取 `docs/registry/`，在你打字之前注入上次的 `SESSION_LOG`
-记录、`ROADMAP` 下一个未勾选任务、未关闭问题数，以及快照（若有）。闭环自行合上，
-无需任何人记得去读。
-
-**⑦ 改进 — `/genesis:learn`。** 上线后，这个技能从登记簿中挖出教训：反复出现的
-地雷成为 `CLAUDE.md` 的不变量；这个项目老在弯折的规则成为被记录的偏离；值得到处
-保留的模式成为对 GENESIS 模板的提议改动。
-
-整件事的核心是 **G7，而它是三个协同的部分外加一张安全网**：
+## 它如何运作
 
 ```text
-  /genesis:close ──写入──▶ SESSION_LOG.md ──读取──▶ g7-session-resume（下个会话）
-        ▲                         ▲
-        │ 满足                     │ 兜底
-  g7-session-guard          g7-precompact-snapshot
-  （Stop：交接出现前阻断）    （PreCompact：窗口先满则留痕迹）
+CLAUDE.md                    这个项目的特别之处　　归你管
+.claude/rules/genesis.md     怎么做事，只有一页　　更新时会被替换
+docs/registry/               记忆　　　　　　　　　篇幅短，定期清理
 ```
 
-写入端（技能）、执行端（Stop 钩子）、读取端（SessionStart 钩子），加上压缩边界
-的快照安全网。没有任何一环依赖人的记忆。
+### 记忆
 
----
+这里存的是代码、测试和 git 说不出来的东西：首先是工作进行到哪里，接下来做什么。
+如果一个坑或一个选择在代码里有合适的位置，就在那里写注释，不放进记忆。
+每条记录只有几行，每一类都有退场的条件。退场的内容，git 里还留着。
 
-## 各组件详解
+| 文件 | 存什么 | 什么时候删掉一条 |
+|---|---|---|
+| `SESSION_LOG.md` | 交接记录，下一步写在最前面 | 有了五条更新的 |
+| `ROADMAP.md` | 日期、阶段、“以后再说”清单 | 所属阶段已结束 |
+| `DECISIONS.md` | 选了什么，放弃了什么，为什么 | 被另一个决策取代 |
+| `ISSUES.md` | 哪里坏了，什么被推迟了 | 随修复它的那次提交 |
+| `LANDMINES.md` | 费过时间、从代码里又看不出来的坑 | 坑已经不在了 |
 
-### 六个登记簿
+代理只读这些文件，不往里写。它们把要记的内容交回来，由主导的会话统一写入。
+在版本 1 里，每个代理都自己写，结果一半以上的合并冲突都出在这些文件上。
 
-存在每个 GENESIS 项目的 `docs/registry/` 里——纯 markdown，项目的记忆。骨架：
-[`templates/registry/`](./plugins/genesis/templates/registry/)。
+### 大任务
 
-| 文件 | 回答的问题 | 纪律 |
-|------|-----------|------|
-| [`FILES.md`](./plugins/genesis/templates/registry/FILES.md) | 每样东西在哪里？ | 每个概念/文件一行；加文件时就加这一行。 |
-| [`ISSUES.md`](./plugins/genesis/templates/registry/ISSUES.md) | 什么坏了、被推迟、有局限？ | 顺序 `ISS-NNN`，带严重度标签和调查路径。解决项移动，不删除。 |
-| [`DECISIONS.md`](./plugins/genesis/templates/registry/DECISIONS.md) | 为什么这样构建？ | 只增不删：决策、上下文、**被否决的备选**、后果。 |
-| [`LANDMINES.md`](./plugins/genesis/templates/registry/LANDMINES.md) | 什么会绊倒下一个会话？ | 反直觉行为、错误假设、顺序陷阱。系统里最有价值的文件。 |
-| [`SESSION_LOG.md`](./plugins/genesis/templates/registry/SESSION_LOG.md) | 发生了什么，下一步什么？ | 最新在上。具体：文件路径、做了什么、为什么、下一步。问题按 id 引用。 |
-| [`ROADMAP.md`](./plugins/genesis/templates/registry/ROADMAP.md) | 现在哪个阶段，门禁是什么？ | 带验收标准的阶段；恢复协议读取第一个未勾选任务。 |
+代理跑上几个小时，很少是因为卡住了，而是一次被塞了好几个任务。
+所以，心思要花在拆分上：
+
+```text
+   　　　　      ┌─ 2a  其他页面　     Opus · medium ─┐
+1  公共基础 ─────┼─ 2b  支付　　　     Opus · high   ─┼──── 3  合并，全部检查
+   单独先做      └─ 2c  导出 40 个图标 Sonnet · low  ─┘        跑一次，再看整体
+   Opus · high       同时进行，各改各的文件
+```
+
+一个代理只负责一项成果，而且你能单独打开来看。公共基础最先做，单独做。
+任务说明里写的是代理自己无从知道的东西。
+模型看工作的类型，推理强度看难度和出错的代价：
+
+| 这一块 | 模型 | effort |
+|---|---|---|
+| 机械性的工作，出错一眼就能看出来 | Sonnet | low |
+| 任务说明清楚：一个功能、一段文字、一个普通 bug | Opus | medium |
+| 全新的或困难的，或者出错代价高：钱、登录、数据 | Opus | high |
+| 不可撤销的操作之前的最后一次检查 | Opus | xhigh |
+
+任务大小只用来做规划，不是限制：正在工作的代理不会被中途打断，也不会被催促。
 
 ### 七道门禁
 
-只有全部七道通过，任务才算“完成”。每道由最适合它的机制执行——这套映射就是整个
-设计：
+小改动，有人看过效果就算完成。再大一些的，要满足这些才算完成：
 
-| # | 门禁 | 规则 | 由谁执行 |
-|---|------|------|----------|
-| G1 | 登记 | 每个新文件在 `FILES.md` 有一行 | **钩子** `g1-registration-nudge` + `/genesis:gate-check` |
-| G2 | 验证 | 检查命令绿；红灯不继续，绝不禁用测试 | **钩子** `g2-commit-reminder` + `g2-config-guard`；由 `/genesis:gate-check`、`/genesis:close` 运行 |
-| G3 | 问题 | 每个 bug/推迟变成 `ISS-NNN`，而非 TODO | **钩子** `g3-todo-nudge` + `/genesis:issue` |
-| G4 | 文档同步 | 改 X → 同一提交更新文档 Y（按 CLAUDE.md 的映射） | **技能** `/genesis:gate-check`、`/genesis:docs` |
-| G5 | 地雷 | 坑在让你付出代价的那一刻就记录 | **代理** `gate-auditor`（探查）+ `/genesis:landmine` |
-| G6 | 决策 | 非显而易见的选择连同被否决方案一起记录 | **代理** `gate-auditor`（探查）+ `/genesis:decision` |
-| G7 | 会话 | 工作以交接收尾：改了什么、仓库状态、下一步 | **钩子** `g7-session-guard`（阻断）+ `/genesis:close`（写入） |
+1. **地图：** 项目新增的部分，在地图上有一行。
+2. **检查：** 覆盖这次改动的测试都通过，而且没有一个被关掉。
+3. **问题：** 没做完的事写成一条记录，而不是留个 TODO。
+4. **文档：** 没有哪份文档说的与事实不符。
+5. **坑：** 费过时间的东西都写了下来。
+6. **决策：** 选择写明了理由，也写明了放弃的方案。
+7. **交接：** 下一步写在日志最上面。
 
-三个执行类别：**机械 + 通用** → 钩子（G1、G3、G7 阻断/提醒；G2 的提醒）；**机械
-+ 项目相关** → 技能（运行*你的*检查命令、审计*你的*文档同步映射）；**判断题** →
-代理，它对 G5/G6 标记*疑似*遗漏，而不是假装 grep 能识别出一个决策。
+钩子只检查脚本能确定的部分：第 1、3 道，以及第 2、4 道的一部分。
+其余的要靠判断，由 Claude 和你来把关。
+为什么这样设计，见 [MASTER.md](./plugins/genesis/MASTER.md)。
 
-### 斜杠命令（技能）
+### 命令
 
-十个命令。每个都是 [`plugins/genesis/skills/`](./plugins/genesis/skills/) 下的
-一个指令文件；所有交互式命令都用 Claude Code 的问答 UI，且任何时候运行都安全
-（先读，只写你确认的内容）。
+下面这些，Claude 会在合适的时候自己调用：
 
-| 命令 | 做什么 | 何时 | 触及 |
-|------|--------|------|------|
-| [`/genesis:init`](./plugins/genesis/skills/init/SKILL.md) | 准备协议：采访 → 调查 → 架构 → 分阶段 → 生成。把架构委派给 `genesis-architect`。 | 启动或改造项目 | 写 `CLAUDE.md` + 全部登记簿 |
-| [`/genesis:docs`](./plugins/genesis/skills/docs/SKILL.md) | 整理零散文档：清点、分类、吸收登记簿型知识、**从规格中提取决策**、审批后重组、一个可回滚提交。委派给 `doc-curator`。 | 文档凌乱的已有仓库 | 移动文档；播种登记簿 |
-| [`/genesis:config`](./plugins/genesis/skills/config/SKILL.md) | 交互式给每道门禁设 `on`/`warn`/`off` 并写 `settings.json`。 | 调节执行强度 | `settings.json` `env` |
-| [`/genesis:status`](./plugins/genesis/skills/status/SKILL.md) | 只读一屏看板：阶段、未关闭问题、登记簿大小、上次交接时长、工作树状态。 | “我们到哪了？” | 只读 |
-| [`/genesis:gate-check`](./plugins/genesis/skills/gate-check/SKILL.md) | 审计全部七道门禁、报告通过/失败、提议修复。大 diff 委派给 `gate-auditor`。 | 提交前 / 任务结束 | 运行检查命令；读登记簿 |
-| [`/genesis:close`](./plugins/genesis/skills/close/SKILL.md) | G7 退出仪式：审计、安顿工作树、把交接写进 `SESSION_LOG`、同步路线图、清理快照。逼近上限时有应急模式。 | 结束会话 | `SESSION_LOG.md`、`ROADMAP.md` |
-| [`/genesis:landmine`](./plugins/genesis/skills/landmine/SKILL.md) | 五秒捕获一个坑。 | 刚被一个坑白白耗掉十分钟 | `LANDMINES.md` |
-| [`/genesis:decision`](./plugins/genesis/skills/decision/SKILL.md) | 记录一个选择及其被否决方案。 | 在真实备选间做了选择 | `DECISIONS.md` |
-| [`/genesis:issue`](./plugins/genesis/skills/issue/SKILL.md) | 立 `ISS-NNN`，带严重度和调查路径；可选 GitHub 镜像。 | bug/推迟不该留在 TODO 里 | `ISSUES.md` |
-| [`/genesis:learn`](./plugins/genesis/skills/learn/SKILL.md) | 反馈循环：从登记簿挖教训；项目级的就地应用，系统级的提议改模板。 | 上线一个阶段/版本后 | `CLAUDE.md` / 提议插件 PR |
+| 命令 | 做什么 |
+|---|---|
+| `/genesis:init` | 初始化项目，从版本 1 迁移，或者为所有项目安装规则（`global`） |
+| `/genesis:brief` | 把一句话变成完整的需求，或者把大任务拆给多个代理 |
+| `/genesis:deep` | 把 Claude 的推理强度提到 high，直到本回合结束 |
+| `/genesis:shot` | 给页面截图，桌面和手机两种宽度；记录悬停、点击或滚动的逐帧画面，并列出哪些元素动了 |
+| `/genesis:second-round` | 按工作类型分的检查清单：页面、动画、帖子、README、支付 |
+| `/genesis:gate-check` | 检查即将提交的内容；`full` 把所有检查跑一次 |
+| `/genesis:close` | 写交接记录；`now` 用于快到上限的时候，`phase` 还会清理记忆 |
 
-### 代理
+下面这些只能由你来用，你不输入，就没有任何开销：
 
-[`plugins/genesis/agents/`](./plugins/genesis/agents/) 里的三个只读子代理。当工作
-偏重阅读时，技能就*委派*给其中之一：代理烧*自己的*上下文窗口去读，只回传结论，
-从而保住主窗口（doctrine 里的上下文经济原则）。代理从不改文件；你批准后由主线程
-执行。
+| 命令 | 做什么 |
+|---|---|
+| `/genesis:status` | 一屏看完：日期、下一个任务、交接记录、未解决的问题 |
+| `/genesis:note` | 把一个决策、坑、问题或规则写到它该在的地方 |
+| `/genesis:docs` | 整理零散的文档，只用一个提交，可以回滚 |
+| `/genesis:config` | 更改检查哪些内容 |
 
-| 代理 | 被谁调用 | 做什么 | 返回 |
-|------|----------|--------|------|
-| [`genesis-architect`](./plugins/genesis/agents/genesis-architect.md) | `/genesis:init`（第 3 步，非平凡项目） | 把架构设计成依赖图契约：分层、许可的 import、唯一信任边界、纯核心 vs 杂质外壳 | 图 + 编号不变量 + 可直接用的 `DECISIONS.md` 条目 + 首要架构风险 |
-| [`gate-auditor`](./plugins/genesis/agents/gate-auditor.md) | `/genesis:gate-check`、`/genesis:close`（10+ 文件的 diff） | 对照全部七道门禁审计工作树；运行检查命令；探查 G5/G6 判断题 | 结构化 `GATE AUDIT` 报告；G2 红灯永远是整体失败 |
-| [`doc-curator`](./plugins/genesis/agents/doc-curator.md) | `/genesis:docs`（>5 个文档） | 清点并分类每个文档，对照代码检测缺口与过时，从规格中提取决策 | 可回滚的迁移计划 + 待播种的登记簿条目 + 缺失文档的草稿 |
-
-### 钩子
-
-七个 shell 脚本，在
-[`plugins/genesis/hooks/hooks.json`](./plugins/genesis/hooks/hooks.json) 里接到
-Claude Code 事件上（配套再加一个）。门禁就是这样自我执行的。**每个钩子失败时
-都静默放行**：在 GENESIS 项目之外（没有 `docs/registry/`），或机器上没有
-`git`/`python3`，它就静默退出。
-
-| 钩子脚本 | 事件 | 效果 | 开关 |
-|----------|------|------|------|
-| [`g7-session-resume`](./plugins/genesis/hooks/scripts/g7-session-resume.sh) | SessionStart | 注入上次交接、下一个路线图任务、未关闭问题数和快照作为上下文 | `GENESIS_RESUME` |
-| [`g7-session-guard`](./plugins/genesis/hooks/scripts/g7-session-guard.sh) | Stop | **阻断**（exit 2）一个改了代码却没有新 `SESSION_LOG` 记录的回合结束 | `GENESIS_G7`（`on`/`warn`/`off`） |
-| [`g7-precompact-snapshot`](./plugins/genesis/hooks/scripts/g7-precompact-snapshot.sh) | PreCompact | 压缩前把工作树状态痕迹写进 `.session-snapshot.md` | `GENESIS_PRECOMPACT` |
-| [`g2-commit-reminder`](./plugins/genesis/hooks/scripts/g2-commit-reminder.sh) | PreToolUse · Bash | 在 `git commit` 时注入“运行检查命令”——从不阻断 | `GENESIS_G2` |
-| [`g1-registration-nudge`](./plugins/genesis/hooks/scripts/g1-registration-nudge.sh) | PostToolUse · Write | 新的、未跟踪、不在 `FILES.md` 里的文件 → 提醒 | `GENESIS_G1`（`on`/`warn`/`off`） |
-| [`g3-todo-nudge`](./plugins/genesis/hooks/scripts/g3-todo-nudge.sh) | PostToolUse · Write\|Edit | 新的 `TODO`/`FIXME`/`HACK`/`XXX` 且无 `ISS-` id → 提醒（只扫新内容） | `GENESIS_G3`（`on`/`warn`/`off`） |
-| [`g2-config-guard`](./plugins/genesis/hooks/scripts/g2-config-guard.sh) | PostToolUse · Write\|Edit | 编辑 eslint/vitest/prettier 类质量配置 → 提醒（编译器配置除外） | `GENESIS_G2_CONFIG`（`on`/`warn`/`off`） |
-
-`warn` 保留钩子的提示信息，但绝不阻断或打断（exit 0）；`off` 只让那一个钩子
-静默。只有 `g7-session-guard` 会阻断回合；其余都是提醒（信息给 Claude 看，动作
-已经发生）。
-
-### 行为层
-
-门禁管*产物*；每份生成的 `CLAUDE.md` 里的 Conduct 段管*产出过程中的行为*——四条
-源自 Karpathy 的 LLM 陷阱指南、与门禁打通的规则：**先亮出假设**（塑造了方案的
-假设就是 G6 决策）、**简单优先**、**外科手术式改动**（这也让 G4 保持诚实）、
-**目标驱动步骤**（先说清验证检查——G2 作为行为）。见
-[`templates/CLAUDE.template.md`](./plugins/genesis/templates/CLAUDE.template.md)。
-
-一个任务值得下*多少*功夫——思考强度、代理、测试、评审——是另一个问题，由单独的
-插件来回答：[genesis-pace](#配套genesis-pace)。
+随插件附带一个代理：`critic`，也就是评审，用没参与过的眼光看已经完成的工作。
+它只读不写，只运行一次，不打分。
 
 ---
 
-## 配置与控制
+## 它的代价
 
-每道门禁都有强度旋钮；你调 GENESIS，而不是卸载它。
+同一家小商店，同样的八个会话，从初始化一直到“现在进展到哪了？”，各跑一次：
 
-**交互方式 — [`/genesis:config`](./plugins/genesis/skills/config/SKILL.md)。** 它
-读取当前状态（全局与按项目），逐一过每道门禁，替你写文件。不用碰 JSON，也不用
-记变量名。
+| | 时间 | 费用 |
+|---|---|---|
+| 单独使用 Claude Code | 263 s | $1.79 |
+| GENESIS 1 | 415 s | $2.89 |
+| **GENESIS 2** | **290 s** | **$2.30** |
 
-**手动方式 — 环境变量。** **全局**设在 `~/.claude/settings.json` 的 `"env"`，或
-**按项目**设在该仓库的 `.claude/settings.json`（在那里*仅对该仓库*覆盖全局值）：
+做出来的质量一样好。也就是说，在小项目上你要多付 28%，得到的却不多：
+少量决策，Claude Code 自己就记得住。
 
-| 变量 | 取值 | 默认 | 控制什么 |
-|------|------|------|----------|
-| `GENESIS_G7` | `on` / `warn` / `off` | `on` | 会话门禁。`on` 阻断没写 `SESSION_LOG` 的回合；`warn` 只提醒。 |
-| `GENESIS_G1` | `on` / `warn` / `off` | `on` | 未登记文件提醒。 |
-| `GENESIS_G3` | `on` / `warn` / `off` | `on` | 孤儿 TODO/FIXME 提醒。 |
-| `GENESIS_G2_CONFIG` | `on` / `warn` / `off` | `on` | 质量配置卫兵。 |
-| `GENESIS_G2` | `on` / `off` | `on` | 提交前的验证提醒。 |
-| `GENESIS_PRECOMPACT` | `on` / `off` | `on` | 压缩前快照。 |
-| `GENESIS_RESUME` | `on` / `off` | `on` | 会话恢复上下文加载器。 |
-| `GENESIS_OFF` | `1` | 未设置 | 总开关——让所有 GENESIS 钩子静默。 |
-| `GENESIS_GITHUB` | `on` / `off` | `off` | `/genesis:issue` 可选的 GitHub 问题镜像。不是门禁。仅当 `gh` 已安装并认证、且仓库有 `github.com` 远程时才生效——否则静默地只在本地。 |
+在一个做了半年的项目上，问七个问题，有没有记忆，花费都差不多。
+只有记忆才知道的，是接下来做什么，以及六个坑里的一个；
+另外五个，Claude 从注释和测试里就找到了。
+所以 GENESIS 不会让 Claude 变快，它保存的是代码说不出来的东西。
 
-Claude Code 在启动时读取它们，所以改完后请开一个新会话让改动生效。
+要给人看的工作会更贵，大约是 2 到 4 倍，这是有意为之：
+它会在两种屏幕上看过效果，还会由没参与制作的一方读一遍。
+在一次试验中，评审发现退款时会扣下顾客一半的押金，而当时所有测试都是绿的。
 
-```json
-// ~/.claude/settings.json — 把唯一会阻断的门禁全局调成只提醒
-{ "env": { "GENESIS_G7": "warn" } }
-```
-
-```json
-// <仓库>/.claude/settings.json — 只在一个吵闹的仓库里静默两个提醒
-{ "env": { "GENESIS_G3": "off", "GENESIS_G2_CONFIG": "off" } }
-```
-
-```json
-// 不卸载插件就让所有 GENESIS 钩子静默
-{ "env": { "GENESIS_OFF": "1" } }
-```
-
-把门禁调弱是深思熟虑的选择——而把*原因*记进 `DECISIONS.md` 正是 G6 门禁在发挥
-作用。配套的 [genesis-usage](#配套genesis-usage) 有自己的旋钮。
+在你的项目里，GENESIS 会给每个会话的上下文增加约 2,700 个 token。
+[全部测量数据，包括对它不利的](./plugins/genesis/ANALYSIS.md)
 
 ---
 
-## 它影响什么，不影响什么
+## 设置
 
-**它影响**一个项目，只在你运行 `/genesis:init` 之后（或它找到了
-`docs/registry/`）。那之后：它添加 `docs/registry/` 和一份 `CLAUDE.md`；钩子在
-会话启动时注入恢复上下文、在写入时提醒，而 G7 卫兵在你写下交接之前可以阻断回合
-结束；`/genesis:gate-check` 和 `/genesis:close` 运行*你的*检查命令。
+默认全部开启。用 `/genesis:config` 修改，可以只改一个项目，也可以改所有项目：
 
-**它不影响**别的任何东西。在没有 `docs/registry/` 的项目里，每个钩子都静默
-（失败时放行）。它**不做任何网络调用，也没有遥测**——钩子只读取 Claude Code 已
-经递给它的 stdin，只写在你的仓库内（外加用量传感器在临时目录里的一个极小的节流
-文件）。它**不**替代 Claude Code 的架构——它与你的其他插件、代理和技能共存
-（包括 ECC 这类学习系统：GENESIS 持久化到仓库文件，它们持久化到自己的状态，互不
-重叠）。它**与技术栈无关**；钩子在有 `git`/`python3` 时工作，没有时保持沉默。**git 和
-GitHub 是能力，而非要求：** 没有仓库时，登记簿、恢复和捕获命令照常工作，且不
-提及 git——只有依赖提交的门禁会安静下来；只有当你设了 `GENESIS_GITHUB=on` 且
-`gh` 已安装并认证时，才会触及 GitHub。它
-是纯 markdown 和 shell——[fork 它](#演进-genesis)，改成你自己的。
+| 变量 | 取值 | 作用 |
+|---|---|---|
+| `GENESIS_RESUME` | `on`、`off` | 会话开始时提供给它的内容 |
+| `GENESIS_G2` | `on`、`off` | 提交前检查的总开关 |
+| `GENESIS_G1`、`GENESIS_G3`、`GENESIS_G4`、`GENESIS_G2_CONFIG` | `on`、`warn`、`off` | 其中的各项：地图、TODO、文档、被削弱的测试 |
+| `GENESIS_G7` | `on`、`block`、`off` | 一个会话里有三次提交却没有交接记录时：提醒你一次，或者要求 Claude 写好 |
+| `GENESIS_OFF` | `1` | 关闭所有钩子 |
+
+项目里的那页规则，你可以随意修改。两者冲突时，以 `CLAUDE.md` 为准。
 
 ---
 
-## 配套：genesis-usage
+## 从 GENESIS 1 升级
 
-本市场中一个独立、可选的插件——**一个传感器，而非 HUD**。它读取 Claude Code 的
-订阅 `rate_limits`（5 小时和 7 天窗口，在 Stop 钩子上），当你接近上限而重置还很
-远时，建议或直接触发 `/genesis:close`，让会话以干净的交接收尾，而不是被硬生生
-切断。它是 G7 应急收尾的*触发*那一半。可选的状态栏与桌面通知；同样的按项目/全局
-env 模型。
+```text
+/plugin marketplace update godshiba
+```
+
+**即使你想保留旧文件，也请更新。**
+版本 1 有可能运行你所打开的文件夹里的 Python 文件。
+一次审计还发现，它的两个主要承诺，也就是会话开始时的交接记录和提交前的提醒，
+从来没有真正传到 Claude 那里。
+[当时哪里有问题](./plugins/genesis/ANALYSIS.md#1-what-was-wrong-with-version-1)
+
+然后新开一个会话，在项目里运行 `/genesis:init`。
+它会列出哪些删掉、哪些留下，只问你一次，然后做成一个提交，回滚一次就能全部撤销。
+在那之前，新的钩子可以配合旧文件工作。
+一个小项目用了 78 秒，花费 $0.65。
+一个积累了半年笔记的项目用了六分半钟，花费 $9.84，
+650,000 个字符缩减到 84,000 个。
+
+如果你装过 `genesis-pace`，它现在已经并入 GENESIS。
+插件市场会自动把你转过来；`/genesis:init global` 会替换它的那页规则。
+[哪个命令换成了哪个](./CHANGELOG.md)
+
+---
+
+## 值得知道的事
+
+- **在你的项目之外，钩子不出声。**
+  它们靠 `docs/registry/` 来识别项目。不过 Claude 在别处仍然能看到命令的名称，
+  约 760 个 token。没有网络请求，没有遥测。
+- **规则只是指令。**
+  Claude 可能会漏掉某一条。告诉它，通常就能纠正过来。
+- **你要求时才更新：** `/plugin marketplace update godshiba`。
+  想自动更新，就打开 `/plugin`，进入 Marketplaces，开启自动更新。
+- **移除：** 先运行 `/genesis:init remove`，再卸载插件。
+  你的 `CLAUDE.md` 和 `docs/registry/` 都是普通文件，会保留下来。
+- **`shot` 需要 Node 22 和 Chrome，**
+  目前只在 macOS 上试过。Claude Code 会询问是否允许它运行；
+  如果你要做页面，就设为始终允许。
+- **为 Opus 5.6 编写，**
+  在 Claude Code 2.1.355 中试用过。
+  如果你的套餐里 Opus 额度紧张，先把表中 `medium` 那一行换成 Sonnet。
+
+---
+
+## 在用量上限打断你之前
+
+[genesis-usage](./plugins/genesis-usage/README.zh-CN.md) 是一个独立的小插件。
+它盯着 Pro 或 Max 套餐的 5 小时上限和每周上限，
+及时提醒你，好让你来得及写交接记录：
 
 ```text
 /plugin install genesis-usage@godshiba
 ```
 
-详情见 [plugins/genesis-usage/README.md](./plugins/genesis-usage/README.md)。
-
 ---
 
-## 配套：genesis-pace
+## 参与进来
 
-一个独立、可选的插件：一页工作规则，决定**一个任务值得下多少功夫**。GENESIS
-管的是哪些必须记录。Pace 管的是一次交代多少、大任务怎么拆给多个代理、每一部分用
-哪个模型和多高的思考强度、哪些要测试、成果由谁来看，以及做到什么程度算完成。
-一句话概括：*错不起的地方舍得花，看不出的地方停得下*。
-
-这些规则的依据有两个：Anthropic 的实践指南
-[Getting the most out of Opus 5.6](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/)，
-以及 642 次真实代理运行的记录；每条规则的出处和被舍弃的内容，见它的
-[ANALYSIS.md](./plugins/genesis-pace/ANALYSIS.md)。它不是打折券：
-在简短的试验中，一个请求的花费是单用 Claude Code 时的 1.6 到 4.1 倍，
-因为成果会有人看、有人评审。它不含任何钩子；在 GENESIS 项目里，门禁优先于它的
-规则。
-
-```text
-/plugin install genesis-pace@godshiba
-```
-
-```text
-/genesis-pace:setup
-```
-
-详情见 [plugins/genesis-pace/README.zh-CN.md](./plugins/genesis-pace/README.zh-CN.md)。
-
----
-
-## 仓库地图
-
-```text
-genesis/                            市场仓库
-├── .claude-plugin/marketplace.json 三个插件：genesis、genesis-usage、genesis-pace
-├── README.md · README.zh-CN.md · README.ru.md
-├── CHANGELOG.md · EXAMPLES.md · LICENSE
-├── tests/run.sh                    钩子测试套件（45 个场景，在 CI 中运行）
-└── plugins/
-    ├── genesis/
-    │   ├── .claude-plugin/plugin.json
-    │   ├── MASTER.md               信条 — 每个组件存在的理由
-    │   ├── ANALYSIS.md             它提炼自的六项目尸检报告
-    │   ├── templates/              CLAUDE.template.md + 六个登记簿骨架
-    │   ├── skills/                 init、docs、config、status、gate-check、close、
-    │   │                           landmine、decision、issue、learn
-    │   ├── agents/                 gate-auditor、genesis-architect、doc-curator
-    │   └── hooks/                  hooks.json + 7 个脚本（G7 卫兵/恢复/快照，
-    │                               G1/G3 提醒，G2 提交提醒 + 配置卫兵）
-    ├── genesis-usage/              配套传感器（+ 状态栏、setup 技能）
-    └── genesis-pace/               工作规则（+ setup、brief、deep、shot、
-                                    second-round、critic 代理、ANALYSIS.md）
-```
-
-先看 [MASTER.md](./plugins/genesis/MASTER.md) 了解*为什么*，看
-[EXAMPLES.md](./EXAMPLES.md) 看生成结果，或打开任一
-[`skills/*/SKILL.md`](./plugins/genesis/skills/) 读懂某个命令到底做什么。
-
----
-
-## 演进 GENESIS
-
-这套系统就是为修改而生的——这正是它三层结构的意义（信条 → 模板 → 自动化，在
-[MASTER.md](./plugins/genesis/MASTER.md) 中解释）。一个项目老在违反的规则，对*那个
-项目*而言是错的（记下偏离）；几个项目都重复的模式，归属于模板。
-[`/genesis:learn`](./plugins/genesis/skills/learn/SKILL.md) 就是机制：它把项目经验
-变成本地的 `CLAUDE.md` 改动，或一份对着本仓库、可直接用的 PR。纯 markdown 和
-shell——fork 它，改成你自己的。
-
-## 报告 Bug
-
-发现问题或有想法？提交一个 issue —— 两个表单都已预填，会询问修复所需的信息：
-
-- [报告 Bug](https://github.com/godshiba/genesis/issues/new?template=bug_report.yml)
-- [请求功能](https://github.com/godshiba/genesis/issues/new?template=feature_request.yml)
-
-请附上你的 Claude Code 版本（`claude --version`）、插件版本，以及你运行的确切
-命令。粘贴日志前请先删除其中的密钥。
+[报告 bug 或提出想法](https://github.com/godshiba/genesis/issues/new/choose)，
+或者阅读 [CONTRIBUTING.md](./CONTRIBUTING.md)。
+整个项目就是一些 Markdown、一个 Python 脚本和一个截图用的脚本：
+小到你可以先读完，再决定信不信任它。
 
 ## 许可证
 

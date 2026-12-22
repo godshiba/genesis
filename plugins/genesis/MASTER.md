@@ -38,7 +38,7 @@ second.
 | `.claude/rules/genesis.md` | how to work, the same in every project | Loaded just as often. It belongs to the plugin, so an update replaces this file and never touches yours |
 | `docs/registry/` | the memory | Read when it is needed. The start of a session gets only the top of it, and a word when a file has grown too long to be read |
 | four hooks | what has to happen without anybody thinking of it | They run by themselves, so they must be right |
-| the commands | work that has steps | They cost nothing until somebody calls them |
+| the commands | work that has steps | Until one is called, a session carries at most its name and what it is for |
 | one agent, the critic | eyes that did not watch the work being made | It starts without the author's opinion |
 
 ---
@@ -57,7 +57,8 @@ a request ----------+- a small edit      do it, look at it once, done
       |
 people will see it?    look at it, one critic, one pass of fixes, stop
       |
-a commit               hook: stops it once if a script can see something missing
+a commit               hook: stops it once if a script can see something missing,
+      |                and looks again right after it
       |
 /genesis:close         the next step on top of the handoff; what is done leaves the memory
       |
@@ -99,7 +100,7 @@ alarm like that teaches everybody to ignore alarms. So a hook has to pass three
 questions:
 
 1. **Is it right?** It looks at the lines a commit adds, not at whole files or
-   single edits, and it says nothing about what it can only guess.
+   single edits, and it never stops anything on a guess.
 2. **Does it reach the one who can act?** Claude can fix a commit. Only the user
    knows whether they are about to leave, so the reminder about the handoff goes
    to the user.

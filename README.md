@@ -15,8 +15,8 @@ You answer one round of questions. From then on
   effort that fit,
 - what people will see gets looked at, read once by a fresh critic, and is then
   finished,
-- a commit is stopped once when it leaves a TODO without an issue, a skipped test,
-  or a document that names a deleted file.
+- a TODO without an issue, a skipped test, or a document that names a deleted file
+  is pointed out once, when it is committed.
 
 ---
 
@@ -71,7 +71,7 @@ stay silent without it.
 | write one line about something big | Claude completes it from the project: for whom, when it is done, what stays as it is |
 | give it a job for several agents | It shows you the cut first: the pieces, who does them, what you will be able to look at |
 | ask for something "better" | One idea carried through, one critic, one pass of fixes, and a line about what is still weak |
-| commit | The hook looks at the lines you are about to commit. When something is missing, it says what, once; the second try goes through |
+| commit | A hook looks at the lines that go in. When something is missing, the commit is stopped once, and the second try goes through. When the same command changed the files first, the remark comes right after the commit |
 | leave | `/genesis:close` writes the next step in eight lines. After three commits in a session without one you get a single reminder |
 
 The same request twice, "make this page better, make it perfect":
@@ -205,7 +205,7 @@ it is looked at on two screens and read by somebody who did not make it. In one
 trial that reader found a refund that kept half of a customer's deposit while every
 test was green.
 
-In every session of your project GENESIS adds about 2,700 tokens to the context.
+In every session of your project GENESIS adds about 3,500 tokens to the context.
 [All measurements, including what speaks against it](./plugins/genesis/ANALYSIS.md)
 
 ---
@@ -213,11 +213,11 @@ In every session of your project GENESIS adds about 2,700 tokens to the context.
 ## Questions people ask
 
 **How do code and documents stay together?** There are fewer documents to begin with:
-the reason for a piece of code is a comment next to it. When a file goes or gets
-another name, the commit is stopped once and shows the lines that still use the old
-one. What describes your code stands in a table in `CLAUDE.md`, "when this changes,
-look at that". When a commit changes one side only, Claude is reminded of the other.
-Whether the text is still true remains a matter of judgement.
+the reason for a piece of code is a comment next to it. When a commit removes or
+renames a file, Claude is shown the lines that still use the old name. What describes
+your code stands in a table in `CLAUDE.md`, "when this changes, look at that". When a
+commit changes the first and not the second, Claude is reminded. Whether the text is
+still true remains a matter of judgement.
 
 **What about branches?** The memory is plain files in git. Every branch has a handoff
 of its own, and a session starts from the one it is on. Agents on parallel branches
@@ -291,10 +291,11 @@ you over by itself; `/genesis:init global` replaces its page of rules.
 ## Good to know
 
 - **Outside your projects the hooks are silent.** They look for `docs/registry/`.
-  Claude still sees the names of the commands there, about 760 tokens. No network
+  Claude still sees the names of the commands there, about 860 tokens. No network
   calls, no telemetry.
-- **Updates come when you ask:** `/plugin marketplace update godshiba`. To get them
-  by themselves, open `/plugin`, Marketplaces, and turn on auto-update.
+- **Updates come when you ask:** `/plugin marketplace update godshiba` in a session,
+  `claude plugin update genesis@godshiba` in a shell. To get them by themselves, open
+  `/plugin`, Marketplaces, and turn on auto-update.
 - **To remove it:** `/genesis:init remove`, then uninstall the plugin. Your
   `CLAUDE.md` and `docs/registry/` are plain files and stay.
 - **`shot` needs Node 22 and Chrome** and has been tried on macOS only. Claude Code

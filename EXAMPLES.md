@@ -109,6 +109,9 @@ reasons without the memory:
 Nobody typed anything yet. Claude has already been given this:
 
 ```text
+Where this project stands, from docs/registry/. What the user asks for comes first;
+this is for when they continue earlier work.
+
 Last handoff:
 ## 2026-12-22 - The broken lantern is out of the calculator
 
@@ -118,6 +121,9 @@ ISS-005 before the line on broken lanterns.
 Changed: `index.html`, `page.js`, `style.css`, `calc_broken` removed from [...]
 State: branch `refund`, all committed. `node --test` passes; looked at 1440 and 390 px.
 Look at first: ISS-005, then ISS-004.
+
+Next on the roadmap: Put the three steps, the deposit rules and the opening hours into
+`index.html`, with the wording of `texts/en.json` (Phase 1 - A visitor [...])
 
 To be shown to people on 2027-01-15, in 24 day(s)
 

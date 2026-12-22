@@ -127,6 +127,10 @@ What it says:
   half-finished feature from the state of the tree.
 - **The memory paid off in one session of eight:** "Where do we stand?" took half
   the time, because the answer had been written down.
+- **It takes about 3,500 tokens of the context** in every session of the project: the
+  page of rules, the start of the session, the names of the commands. In any other
+  folder it is the names alone, about 860. Measured with 2.0.0 by asking the same thing
+  with and without it.
 
 ### After half a year
 
